@@ -1,0 +1,13 @@
+{
+  "name": "duck-after-dark",
+  "compatibility_date": "2026-11-01",
+  "main": "worker/index.js",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "duck-after-dark", "database_id": "local", "migrations_dir": "migrations" }],
+  // Per visitor: how many of each request are allowed per minute
+  "ratelimits": [
+    { "name": "START_LIMIT", "namespace_id": "5181", "simple": { "limit": 20, "period": 60 } },
+    { "name": "SAVE_LIMIT", "namespace_id": "5182", "simple": { "limit": 8, "period": 60 } },
+    { "name": "READ_LIMIT", "namespace_id": "5183", "simple": { "limit": 60, "period": 60 } }
+  ]
+}

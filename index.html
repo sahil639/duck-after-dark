@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="A tiny horror game about a glowing duck on a very dark desk.">
+  <title>Duck After Dark</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div class="flash"></div>
+
+  <header class="meter hud">
+    <div class="cell-row"><div class="shell"><div class="cells"></div></div><span class="pct"></span></div>
+    <div class="cell-row"><span class="mode"></span><span class="time"></span></div>
+  </header>
+  <aside class="hud find">
+    <ul class="list"></ul>
+    <p class="goal" hidden><svg class="arrow" viewBox="0 0 24 24"><path d="M12 21 V4 M5 11 L12 3 L19 11"/></svg>get back to the lamp</p>
+  </aside>
+  <div class="prompt hud" hidden><kbd>E</kbd> <span></span></div>
+  <div class="toast" role="status"></div>
+
+  <ul class="captions" hidden aria-live="off"></ul>
+
+  <section class="title menu" hidden>
+    <h1>Duck<br>After<br>Dark</h1>
+    <form class="who">
+      <label for="who">What should we call you?</label>
+      <input id="who" type="text" data-set="name" maxlength="20" placeholder="Anonymous Duck" autocomplete="off" spellcheck="false">
+      <button class="go">play</button>
+    </form>
+    <nav><button data-do="settings">settings</button><button data-do="board">leaderboard</button><a href="https://sahildesign.xyz">back to sahildesign.xyz</a></nav>
+  </section>
+
+  <section class="note" hidden>
+    <div class="paper"></div>
+    <button class="wake">wake up <kbd>Enter</kbd></button>
+    <p class="warn">Contains jump scares, flashing light and a graphic death scene. If flashing light can make you unwell, turn on less flashing. Best with headphones.</p>
+    <div class="choices"><label><input type="checkbox" data-set="lessGore"> less gore</label><label><input type="checkbox" data-set="lessFlash"> less flashing</label></div>
+  </section>
+
+  <section class="pause menu" hidden>
+    <h2>Paused</h2>
+    <nav><button data-do="resume">resume <kbd>Esc</kbd></button><button data-do="restart">restart</button><button data-do="settings">settings</button><a href="https://sahildesign.xyz">exit to portfolio</a></nav>
+  </section>
+
+  <section class="end" hidden>
+    <h1></h1><p class="line"></p><dl></dl>
+    <form class="save">
+      <input type="text" data-set="name" maxlength="20" placeholder="Anonymous Duck" aria-label="Your name" autocomplete="off" spellcheck="false">
+      <button>save my time</button>
+    </form>
+    <p class="said" role="status"></p>
+    <nav><button class="again">play again <kbd>R</kbd></button><button data-do="board">leaderboard</button><a href="https://sahildesign.xyz">exit to portfolio</a></nav>
+  </section>
+
+  <section class="settings menu panel" role="dialog" aria-label="Settings" hidden>
+    <h2>Settings</h2>
+    <div class="rows">
+      <label>volume <input type="range" min="0" max="100" data-set="volume"></label>
+      <label>mouse sensitivity <input type="range" min="5" max="100" data-set="mouse"></label>
+      <label>less gore <input type="checkbox" data-set="lessGore"></label>
+      <label>less flashing <input type="checkbox" data-set="lessFlash"></label>
+      <label>subtitles <input type="checkbox" data-set="subtitles"></label>
+    </div>
+    <nav><button data-do="back">back <kbd>Esc</kbd></button></nav>
+  </section>
+
+  <section class="board menu panel" role="dialog" aria-label="Leaderboard" hidden>
+    <h2>Fastest escapes</h2>
+    <div class="scroll" tabindex="0">
+      <table><thead><tr><th>#</th><th>name</th><th>time</th><th>batteries</th><th>quacks</th></tr></thead><tbody class="scores"></tbody></table>
+      <p class="state"></p>
+    </div>
+    <nav><button data-do="retry" hidden>try again</button><button data-do="back">back <kbd>Esc</kbd></button></nav>
+  </section>
+
+  <div class="loading"><p>waking the desk...</p><a href="https://sahildesign.xyz" hidden>back to sahildesign.xyz</a></div>
+
+  <footer class="keys hud">
+    <span><kbd>WASD</kbd> waddle</span><span><kbd>Shift</kbd> sprint</span><span><kbd>Space</kbd> hop, again to flap</span><span><kbd>E</kbd> pick up</span><span><kbd>Q</kbd> quack</span>
+    <span><kbd>1</kbd> off</span><span><kbd>2</kbd> normal</span><span><kbd>3</kbd> bright</span><span><kbd>Drag</kbd> look around</span><span><kbd>Esc</kbd> pause</span><span><kbd>M</kbd> mute</span>
+    <span class="dev"><kbd>L</kbd> work lights</span><span class="dev"><kbd>T</kbd> sliders</span>
+  </footer>
+  <script type="module" src="/src/boot.js"></script>
+</body>
+</html>
