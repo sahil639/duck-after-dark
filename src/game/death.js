@@ -15,7 +15,7 @@ export function createDeath({ scene, duck, world, audio, faces, hide }) {
   // Actors, all copies, so the real monsters are left alone
   const stapler = new THREE.Group().add(bake(new THREE.Group().add(...build.stapler([1.9, 2, 5.6]))));
   stapler.scale.setScalar(1.3);
-  const jaw = stapler.getObjectByName("jaw");
+  const jaw = stapler.getObjectByName("jaw"), lick = stapler.getObjectByName("tongue");
   for (const n of ["mouth", "tongue"]) stapler.getObjectByName(n).visible = true;
   const crawler = crawlerParts(1.15);
   const notes = new THREE.Group();
@@ -46,7 +46,8 @@ export function createDeath({ scene, duck, world, audio, faces, hide }) {
   function moveActor(t) {
     const near = smoothstep(k, 0.2, STRIKE - 0.3), hit = clamp((k - STRIKE + 0.13) / 0.13, 0, 1), after = clamp(sim / 0.9, 0, 1);
     if (kind === "stapler") {
-      stapler.position.set(0, lerp(0, 0.62, hit) - after * 0.62, lerp(-6.4, -5, near) + hit * 1.55 - after * 1.1);
+      stapler.position.set(0, lerp(0, 0.45, hit) - after * 0.45, lerp(-6.4, -5, near) + hit * 1.55 - after * 1.1);
+      lick.scale.z = lerp(1, lerp(0.3, 0.6, after), Math.min(1, hit * 2)); // pulls its tongue in to bite, so it never pokes through the duck
       const open = near * 0.95 * (1 - hit) + 0.12 * hit + after * 0.35;
       jaw.rotation.x = -0.13 - open - Math.sin(t * 31) * 0.015 * near;
     } else if (kind === "crawler") {
