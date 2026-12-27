@@ -2,44 +2,25 @@ import { paint, write, dice, HAND, MONO } from "./kit.js";
 
 const TAU = Math.PI * 2;
 
-export const wood = () => paint(2048, 1280, (c, w, h) => {
-  const r = dice(7), planks = 5, ph = h / planks;
-  for (let p = 0; p < planks; p++) {
-    const y = p * ph, l = 35 + r() * 7;
-    c.fillStyle = `hsl(${21 + r() * 5} 42% ${l}%)`;
-    c.fillRect(0, y, w, ph);
-    c.save();
-    c.beginPath(); c.rect(0, y, w, ph); c.clip();
-    const knot = { x: r() * w, y: y + ph * (0.3 + r() * 0.4) };
-    for (let i = 0; i < 90; i++) {
-      const gy = y + r() * ph, dark = r() > 0.35;
-      c.strokeStyle = dark ? `rgba(35,14,4,${0.06 + r() * 0.2})` : `rgba(255,190,120,${0.03 + r() * 0.07})`;
-      c.lineWidth = 0.6 + r() * 3;
-      c.beginPath();
-      const f = 0.002 + r() * 0.003, a = 3 + r() * 9, o = r() * 9;
-      for (let x = 0; x <= w; x += 24) {
-        const near = Math.exp(-(((x - knot.x) / 90) ** 2)) * 34 * Math.sign(gy - knot.y);
-        c.lineTo(x, gy + Math.sin(x * f + o) * a + near);
-      }
-      c.stroke();
+// Coffee rings, ink and scratches: someone works too late here. Drawn over the photo of the wood.
+export const deskMarks = () => paint(2048, 1280, (c, w, h) => {
+  const r = dice(7);
+  for (const [x, y, s] of [[560, 700, 78], [640, 760, 74], [1500, 980, 70], [1180, 1080, 72]]) {
+    const g = c.createRadialGradient(x, y, s * 0.7, x, y, s);
+    g.addColorStop(0, "rgba(28,12,4,0)"); g.addColorStop(1, "rgba(28,12,4,.16)");
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, s, 0, TAU); c.fill(); // the ring dries darker at its rim
+    for (let i = 0; i < 9; i++) {
+      c.strokeStyle = `rgba(26,10,3,${0.12 + r() * 0.2})`;
+      c.lineWidth = 1 + r() * 5;
+      c.beginPath(); c.arc(x + r() * 3, y + r() * 3, s + (r() - 0.5) * 3, r() * TAU, r() * TAU + 4); c.stroke();
     }
-    c.fillStyle = "rgba(30,12,4,.55)";
-    c.beginPath(); c.ellipse(knot.x, knot.y, 24, 11, 0, 0, TAU); c.fill();
-    c.restore();
-    c.fillStyle = "rgba(15,6,2,.75)";
-    c.fillRect(0, y - 2, w, 4);
+    for (let i = 0; i < 7; i++) { const a = r() * TAU, d = s * (1.1 + r() * 0.9); c.fillStyle = `rgba(26,10,3,${0.2 + r() * 0.25})`; c.beginPath(); c.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 1 + r() * 5, 0, TAU); c.fill(); }
   }
-  // Coffee rings, ink and scratches: someone works too late here.
-  for (const [x, y, s] of [[560, 700, 78], [640, 760, 74], [1500, 980, 70]]) for (let i = 0; i < 5; i++) {
-    c.strokeStyle = `rgba(30,12,3,${0.12 + r() * 0.16})`;
-    c.lineWidth = 2 + r() * 7;
-    c.beginPath(); c.arc(x + r() * 4, y + r() * 4, s, r() * TAU, r() * TAU + 4); c.stroke();
-  }
-  for (let i = 0; i < 70; i++) {
-    c.strokeStyle = `rgba(255,205,150,${0.05 + r() * 0.13})`;
-    c.lineWidth = 1 + r();
-    const x = r() * w, y = r() * h, a = r() * TAU, l = 20 + r() * 110;
-    c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke();
+  for (let i = 0; i < 90; i++) {
+    c.strokeStyle = `rgba(205,150,100,${0.06 + r() * 0.22})`;
+    c.lineWidth = 0.6 + r() * 1.2;
+    const x = r() * w, y = r() * h, a = r() * TAU, l = 20 + r() * 120, k = (r() - 0.5) * 30;
+    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * l / 2 + k, y + Math.sin(a) * l / 2 - k, x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke();
   }
 });
 
@@ -67,18 +48,6 @@ export const clues = () => paint(2048, 1280, (c) => {
   }
 });
 
-const ROWS = [
-  "esc 1 2 3 4 5 6 7 8 9 0 - = del pg", "tab Q W E R T Y U I O P [ ] \\ up", "caps A S D F G H J K L ; ' # ret dn",
-  "shft Z X C V B N M , . / ? shft ↑ end", "ctrl alt cmd . . . . . . . cmd fn ← ↓ →",
-].map((r) => r.split(" "));
-export const keyLabel = (i) => ROWS[Math.floor(i / 15)][i % 15];
-export const legends = () => paint(1920, 640, (c) => {
-  for (let i = 0; i < 75; i++) {
-    const t = keyLabel(i), x = (i % 15) * 128 + 64, y = Math.floor(i / 15) * 128 + 64;
-    if (i < 63 || i > 69) write(c, t, x, y, t.length > 1 ? 34 : 62, "#fff", MONO, "center", 600);
-  }
-});
-
 export const paper = (kind) => paint(720, 960, (c, w, h) => {
   const r = dice(kind.length * 31), wob = () => (r() - 0.5) * 5;
   c.fillStyle = "#e9e1cf"; c.fillRect(0, 0, w, h);
@@ -96,28 +65,43 @@ export const paper = (kind) => paint(720, 960, (c, w, h) => {
   c.fillStyle = "rgba(120,80,30,.12)"; c.fillRect(0, 0, w, h * 0.03); c.fillRect(0, 0, w * 0.03, h);
 });
 
-export const mugBand = () => paint(1536, 512, (c, w, h) => {
+// A print after hundreds of washes: soft edges, rubbed patches and fine scratches.
+function worn(photo) {
+  const n = 640, el = Object.assign(document.createElement("canvas"), { width: n, height: n }), c = el.getContext("2d"), r = dice(11);
+  c.drawImage(photo, 0, 0, n, n);
+  c.globalCompositeOperation = "destination-out";
+  const rub = (x, y, size, k) => { const g = c.createRadialGradient(x, y, 0, x, y, size); g.addColorStop(0, `rgba(0,0,0,${k})`); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(x - size, y - size, size * 2, size * 2); };
+  for (let i = 0; i < 90; i++) { const t = r() * n, d = r() * 26, side = i % 4; rub(side < 2 ? t : side === 2 ? d : n - d, side === 0 ? d : side === 1 ? n - d : t, 30 + r() * 55, 0.75); }
+  for (let i = 0; i < 26; i++) rub(r() * n, r() * n, 25 + r() * 80, 0.12 + r() * 0.3);
+  rub(n * 0.2, n * 0.95, 260, 0.8); // one corner is almost gone
+  c.lineCap = "round";
+  for (let i = 0; i < 70; i++) {
+    const x = r() * n, y = r() * n, a = -0.5 + r() * 0.7, l = 10 + r() * 80;
+    c.strokeStyle = `rgba(0,0,0,${0.2 + r() * 0.5})`; c.lineWidth = 0.6 + r() * 1.8;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke();
+  }
+  return el;
+}
+// Put a picture at public/textures/mug.png (or webp) to print it on the mug.
+export const mugBand = (photo) => paint(1536, 512, (c, w, h) => {
   c.fillStyle = "#e6ddc9"; c.fillRect(0, 0, w, h);
   for (const x of [w * 0.25, w * 0.75]) {
+    if (photo) {
+      const ph = 420, pw = ph * 0.85; // the band is stretched a little around the mug, this keeps the picture square
+      c.save();
+      c.globalCompositeOperation = "multiply"; // like ink on the glaze
+      c.globalAlpha = 0.72; // lower = more faded
+      c.filter = "saturate(.6)";
+      c.drawImage(worn(photo), x - pw / 2, (h - ph) / 2, pw, ph);
+      c.restore();
+      continue;
+    }
     write(c, "WORLD'S", x, h * 0.3, 62, "#2a2622", MONO, "center", 700);
     write(c, "OKAYEST", x, h * 0.47, 84, "#cf3f22", MONO, "center", 800);
     write(c, "DESIGNER", x, h * 0.64, 62, "#2a2622", MONO, "center", 700);
   }
   const r = dice(4);
   for (let i = 0; i < 7; i++) { c.fillStyle = "rgba(70,34,10,.5)"; const x = r() * w; c.fillRect(x, 0, 5 + r() * 9, 40 + r() * 190); }
-});
-
-export const spine = (title, color) => paint(1024, 160, (c, w, h) => {
-  c.fillStyle = color; c.fillRect(0, 0, w, h);
-  c.fillStyle = "rgba(255,235,200,.75)"; c.fillRect(46, 0, 8, h); c.fillRect(w - 54, 0, 8, h);
-  write(c, title.toUpperCase(), w / 2, h / 2 + 4, 62, "#ffeccb", MONO, "center", 700);
-});
-export const cover = (title, color) => paint(800, 600, (c, w, h) => {
-  c.fillStyle = color; c.fillRect(0, 0, w, h);
-  c.strokeStyle = "rgba(255,235,200,.6)"; c.lineWidth = 6; c.strokeRect(36, 36, w - 72, h - 72);
-  title.toUpperCase().split(" ").forEach((t, i) => write(c, t, 80, 120 + i * 92, 84, "#ffeccb", MONO, "left", 800));
-  c.lineWidth = 4;
-  for (let i = 0; i < 7; i++) { c.beginPath(); c.arc(w - 190, h - 180, 18 + i * 15, 0, TAU); c.stroke(); }
 });
 
 export const phoneFace = () => paint(512, 1024, (c, w, h) => {
@@ -208,4 +192,60 @@ export const phoneNotice = () => paint(512, 1024, (c, w, h) => {
   c.fillStyle = "#26303d"; c.beginPath(); c.roundRect(34, 400, w - 68, 190, 34); c.fill();
   write(c, "Unknown", 74, 455, 40, "#ffffff", MONO, "left", 700);
   write(c, "1 new message", 74, 525, 34, "#9fb0c4", MONO, "left");
+});
+
+// An open sketchbook. The drawings start out cute.
+export const sketchbook = () => paint(1540, 1056, (c, w, h) => {
+  const r = dice(41), j = (k = 4) => (r() - 0.5) * k;
+  c.fillStyle = "#e4dac4"; c.fillRect(0, 0, w, h);
+  c.fillStyle = "rgba(90,80,60,.22)";
+  for (let x = 24; x < w; x += 33) for (let y = 24; y < h; y += 33) c.fillRect(x, y, 2.5, 2.5);
+  const g = c.createLinearGradient(w / 2 - 90, 0, w / 2 + 90, 0);
+  g.addColorStop(0, "rgba(60,40,20,0)"); g.addColorStop(0.5, "rgba(50,32,16,.6)"); g.addColorStop(1, "rgba(60,40,20,0)");
+  c.fillStyle = g; c.fillRect(w / 2 - 90, 0, 180, h);
+  c.lineCap = c.lineJoin = "round";
+  const pen = (pts, lw = 4, col = "rgba(48,42,38,.85)") => { c.strokeStyle = col; c.lineWidth = lw; for (let k = 0; k < 2; k++) { c.beginPath(); pts.forEach(([x, y]) => c.lineTo(x + j(), y + j())); c.stroke(); } };
+  const ring = (x, y, a, b, lw = 4, n = 3) => { c.strokeStyle = "rgba(48,42,38,.8)"; c.lineWidth = lw; for (let k = 0; k < n; k++) { c.beginPath(); c.ellipse(x + j(6), y + j(6), a + j(6), b + j(6), j(0.1), 0, TAU); c.stroke(); } };
+  const duck = (x, y, s, mad) => {
+    ring(x, y, s, s * 0.92); ring(x, y + s * 0.18, s * 0.24, s * 0.08, 3);
+    for (const k of [-1, 1]) { c.fillStyle = "#2b2623"; c.beginPath(); c.arc(x + k * s * 0.38, y - s * 0.05, s * (mad ? 0.17 : 0.08), 0, TAU); c.fill(); pen([[x + k * s * 0.3, y + s * 0.95], [x + k * s * 0.5, y + s * 1.12], [x + k * s * 0.15, y + s * 1.12]], 3); }
+  };
+  write(c, "night light duck", 200, 70, 62, "#3b3630", HAND);
+  duck(190, 240, 105); duck(470, 230, 82); duck(600, 420, 60);
+  pen([[330, 150], [360, 130]]); pen([[345, 235], [385, 235]]); pen([[60, 420], [430, 420]], 3);
+  write(c, "warm? 2700K", 230, 470, 50, "#6b5a48", HAND);
+  // Half way down the page something changes
+  for (let i = 0; i < 6; i++) { ring(130 + (i % 3) * 210, 640 + Math.floor(i / 3) * 190, 70 - i * 3, 64, 4); c.fillStyle = "#1d1714"; for (const k of [-1, 1]) { c.beginPath(); c.arc(130 + (i % 3) * 210 + k * 24, 630 + Math.floor(i / 3) * 190, 6 + i * 3, 0, TAU); c.fill(); } }
+  write(c, "it moved", 610, 985, 58, "#a8281a", HAND);
+  // Right page: the stapler, with teeth
+  pen([[860, 300], [1400, 180], [1440, 250], [900, 390]], 7); pen([[860, 420], [1450, 440], [1450, 500], [870, 490], [860, 420]], 7); pen([[900, 390], [870, 420]], 7);
+  for (let i = 0; i < 13; i++) { const x = 925 + i * 38, y = 385 - i * 10.5; pen([[x, y], [x + 15, y + 34 + r() * 14], [x + 28, y - 7]], 4); }
+  ring(1180, 270, 30, 28, 5); c.fillStyle = "#1d1714"; c.beginPath(); c.arc(1186, 274, 10, 0, TAU); c.fill();
+  write(c, "it is not a", 1080, 585, 74, "#3b3630", HAND); write(c, "stapler", 1310, 585, 92, "#a8281a", HAND);
+  for (let i = 0; i < 9; i++) write(c, "don't let the light go out", 1160 + j(20), 670 + i * 42, 46 + i * 2.5, `rgba(40,34,28,${0.4 + i * 0.06})`, HAND);
+  for (let i = 0; i < 160; i++) { c.fillStyle = `rgba(60,50,44,${r() * 0.05})`; c.beginPath(); c.arc(r() * w, r() * h, 10 + r() * 50, 0, TAU); c.fill(); }
+});
+
+export const receipt = (seed) => paint(300, 960, (c, w, h) => {
+  c.fillStyle = "#e6e2d6"; c.fillRect(0, 0, w, h);
+  const ink = "rgba(50,46,60,.82)", line = (a, b, y, s = 22) => { write(c, a, 22, y, s, ink, MONO, "left", 500); if (b) write(c, b, w - 22, y, s, ink, MONO, "right", 500); };
+  const [shop, items] = [["NIGHT OWL MART", [["coffee xl", "4.50"], ["coffee xl", "4.50"], ["coffee xl", "4.50"], ["AA batteries", "7.99"], ["cookie", "1.20"]]], ["OFFICE & CO", [["stapler red", "12.00"], ["staples", "2.10"], ["raw meat?", "0.00"], ["sticky notes", "3.40"]]], ["24H PHARMACY", [["eye drops", "6.80"], ["melatonin", "9.99"], ["ear plugs", "3.00"], ["duck lamp", "19.99"]]]][(seed - 1) % 3];
+  write(c, shop, w / 2, 50, 30, ink, MONO, "center", 700);
+  write(c, "03:00  03:00  03:00", w / 2, 96, 20, ink);
+  items.forEach(([a, b], i) => line(a, b, 170 + i * 42));
+  const y = 200 + items.length * 42;
+  c.fillStyle = ink; for (let x = 22; x < w - 22; x += 12) c.fillRect(x, y, 6, 2);
+  line("TOTAL", "go home", y + 40, 26);
+  write(c, "you were served by", w / 2, y + 110, 20, ink); write(c, "NOBODY", w / 2, y + 150, 38, ink, MONO, "center", 800);
+  const r = dice(seed * 9); for (let x = 40; x < w - 40;) { const b = 2 + r() * 6; c.fillStyle = ink; c.fillRect(x, y + 200, b, 80); x += b + 3 + r() * 5; }
+  const g = c.createLinearGradient(0, h * 0.6, 0, h); g.addColorStop(0, "rgba(230,226,214,0)"); g.addColorStop(1, "rgba(230,226,214,.7)"); c.fillStyle = g; c.fillRect(0, h * 0.6, w, h * 0.4);
+});
+
+// Four fallen notes in one picture
+export const stickies = () => paint(1024, 1024, (c) => {
+  [["#ffd95e", ["call mum", "(3 days late)"]], ["#9fd9a8", ["it only moves", "in the dark"]], ["#f58f7c", ["STOP", "LOOKING", "AT IT"]], ["#a9cfe0", ["eat", "sleep", "ship it"]]].forEach(([col, lines], i) => {
+    const x = (i % 2) * 512, y = Math.floor(i / 2) * 512;
+    c.fillStyle = col; c.fillRect(x, y, 512, 512); c.fillStyle = "rgba(0,0,0,.1)"; c.fillRect(x, y, 512, 70);
+    lines.forEach((l, k) => write(c, l, x + 256, y + 280 + (k - (lines.length - 1) / 2) * 105, 104, "#2b2320", HAND));
+  });
 });

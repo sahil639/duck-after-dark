@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1536" viewBox="0 0 1024 1536" font-family="Helvetica, Arial, sans-serif">
+  <rect width="1024" height="1536" fill="#1c1712"/>
+  <rect width="128" height="1536" fill="#7a1f1a"/>
+  <rect x="128" width="896" height="1536" fill="#2b2540"/>
+  <rect x="152" y="40" width="832" height="1456" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="14 10"/>
+  <rect x="24" y="40" width="80" height="1456" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="14 10"/>
+  <line x1="128" y1="0" x2="128" y2="1536" stroke="#ffd36b" stroke-width="4"/>
+  <g fill="#fff"><text transform="translate(50 110) rotate(90)" font-size="42" font-weight="700">TITLE</text><text transform="translate(50 1240) rotate(90)" font-size="32">AUTHOR</text>
+  <g text-anchor="middle"><text x="568" y="260" font-size="96" font-weight="700">TITLE</text><text x="568" y="780" font-size="40">front: 896 × 1536</text><text x="568" y="840" font-size="30">keep words inside the dashed line</text><text x="568" y="1430" font-size="48">AUTHOR</text></g></g>
+</svg>

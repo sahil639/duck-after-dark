@@ -28,6 +28,12 @@ export function createController(physics, spawn, c) {
       from.copy(pos); at.copy(pos); vel.set(0, 0, 0);
       coyote = buffer = 0; canFlap = true; events = [];
     },
+    place(x, z, heading) { // somewhere else at once, standing still
+      api.reset();
+      body.setTranslation({ x, y: 0.05, z }, true);
+      state.heading = heading; pos.set(x, 0.05, z); from.copy(pos); at.copy(pos);
+    },
+    bounce(v) { const l = body.linvel(); body.setLinvel({ x: l.x, y: v, z: l.z }, true); canFlap = true; },
     // want: direction to walk in, length 0 to 1.
     step(dt, want, speed, phase) {
       from.copy(pos);

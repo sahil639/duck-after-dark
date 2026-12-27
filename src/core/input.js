@@ -7,6 +7,7 @@ addEventListener("keydown", (e) => {
   if (e.target.matches?.("input") && moveKeys.includes(e.code)) return;
   if (e.target.closest?.("button, a") && (e.code === "Space" || e.code === "Enter")) return; // let buttons be buttons
   if (moveKeys.includes(e.code)) e.preventDefault();
+  if (["F10", "F11"].includes(e.code) && pressed.has(e.code)) e.preventDefault(); // or the browser goes full screen
   if (!e.repeat) pressed.get(e.code)?.();
   held.add(e.code);
 });

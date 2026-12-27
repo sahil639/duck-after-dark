@@ -1,14 +1,14 @@
-// Test helper, only loaded by hand in development. Plays full runs with key presses.
+// Test helper, only loaded by hand in development. Plays the level with key presses, up to the moment the boss comes.
+import { begin } from "./finale.dev.js";
 export function play(g, { limit = 240, smart = true, blind = false } = {}) {
   const send = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
   const tap = (c) => { send("keydown", c); send("keyup", c); }, held = new Set();
   const hold = (c, on) => { if (on !== held.has(c)) { send(on ? "keydown" : "keyup", c); on ? held.add(c) : held.delete(c); } };
-  if (g.run.phase === "title") g.begin();
-  tap("Enter"); tap("KeyR"); tap("Digit2");
+  begin(g); tap("Digit2");
   const dir = g.me.pos.clone(), hits = {}, a = (36 * Math.PI) / 180, orig = g.sense.hurt;
   g.sense.hurt = (k, n, p) => { const r = orig(k, n, p); if (r) hits[k] = (hits[k] ?? 0) + 1; return r; };
   let field = null, stuck = 0, hop = 0, bright = 0, t = 0, low = 100, roam = null;
-  for (; t < limit && g.run.phase === "play"; t += 1 / 60) {
+  for (; t < limit && g.run.phase === "play" && g.falling < 0 && !g.fight.on; t += 1 / 60) {
     const me = g.me.pos, at = (p) => Math.hypot(p.x - me.x, p.z - me.z);
     const sees = (p) => !blind || at(p) < (g.mode === "bright" ? 13 : 7);
     const cells = g.pickups.items.filter((i) => i.spot).map((i) => i.group.position).filter(sees).sort((p, q) => at(p) - at(q));
@@ -34,5 +34,5 @@ export function play(g, { limit = 240, smart = true, blind = false } = {}) {
   }
   held.forEach((c) => send("keyup", c));
   g.sense.hurt = orig;
-  return { end: g.run.phase, time: Math.round(g.run.time), found: g.run.found.size, batteries: g.run.batteries, low: Math.round(low), hits, ...(g.run.phase === "play" && { me: g.me.pos.toArray().map((v) => +v.toFixed(1)), left: g.run.list.filter((i) => !i.taken).map((i) => [i.id, i.spot, i.outer.position.toArray().map((v) => +v.toFixed(1))]) }) };
+  return { end: g.falling >= 0 || g.fight.on ? "boss" : g.run.phase, time: Math.round(g.run.time), found: g.run.found.size, batteries: g.run.batteries, low: Math.round(low), hits, ...(g.run.phase === "play" && { me: g.me.pos.toArray().map((v) => +v.toFixed(1)), left: g.run.list.filter((i) => !i.taken).map((i) => [i.id, i.spot, i.outer.position.toArray().map((v) => +v.toFixed(1))]) }) };
 }

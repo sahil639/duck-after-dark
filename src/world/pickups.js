@@ -1,9 +1,10 @@
 import * as THREE from "three";
+import { mat } from "./kit.js";
 
 export function createPickups(level, c, world) {
   const root = new THREE.Group(), at = new THREE.Vector3();
-  const shell = new THREE.MeshStandardMaterial({ color: "#3a3a3a", roughness: 0.4 });
-  const tip = new THREE.MeshStandardMaterial({ color: "#999", roughness: 0.3 });
+  const shell = mat("#3a3a3a", 0.4, { kind: "painted" });
+  const tip = mat("#a8a49c", 0.3, { metalness: 0.6, kind: "metal" });
   const glow = new THREE.MeshBasicMaterial();
   const parts = [
     [new THREE.CylinderGeometry(0.36, 0.36, 1.1, 28), shell, 0],
@@ -12,8 +13,8 @@ export function createPickups(level, c, world) {
   ];
   const make = () => {
     const g = new THREE.Group();
-    for (const [geo, mat, y] of parts) {
-      const m = new THREE.Mesh(geo, mat);
+    for (const [geo, look, y] of parts) {
+      const m = new THREE.Mesh(geo, look);
       m.position.y = y;
       g.add(m);
     }
@@ -30,19 +31,20 @@ export function createPickups(level, c, world) {
   };
   const reset = () => {
     items.forEach((i) => { i.spot = i.last = null; });
-    items.forEach((i, n) => show(i, n ? free() : first));
+    items.forEach((i, n) => { if (n < (c.most ?? c.onDesk)) show(i, n ? free() : first); else { i.wait = 0; i.group.visible = false; } });
   };
   reset();
 
   return {
-    root, items, reset,
+    root, items, reset, c,
     update(dt, t, duckPos) {
-      glow.color.set("#52ff9d").multiplyScalar(0.55 + 0.35 * Math.sin(t * 3));
+      const beat = Math.exp(-((t * 0.9) % 1) * 5) + 0.6 * Math.exp(-((t * 0.9 + 0.72) % 1) * 6); // thump-thump
+      glow.color.set("#52ff9d").multiplyScalar(0.5 + beat * 0.75);
       let picked = false;
       for (const i of items) {
         if (!i.spot) {
           i.wait -= dt;
-          if (i.wait <= 0) show(i, free());
+          if (i.wait <= 0 && items.filter((o) => o.spot).length < (c.most ?? c.onDesk)) show(i, free());
           continue;
         }
         const { group, point } = i.perch;

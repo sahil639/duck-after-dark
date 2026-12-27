@@ -12,10 +12,11 @@ export function cleanName(raw) {
 }
 
 const whole = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
-const FASTEST = 9_000;   // nobody can walk to 5 objects and back quicker than this
+const FASTEST = 45_000;  // nobody can find 5 objects and beat both halves of the boss quicker than this
 const LATENCY = 4_000;   // the server hears about the start a little late
 // Returns what is wrong with a score, or null if it is believable.
-export function checkScore({ time, batteries, quacks }, sinceStart) {
+export function checkScore({ time, batteries, quacks, assist = false }, sinceStart) {
+  if (typeof assist !== "boolean") return "assist";
   if (!whole(time, 3_600_000) || time < FASTEST) return "time";
   if (time > sinceStart + LATENCY) return "faster than the clock";
   if (!whole(batteries, 3 + time / 2_500)) return "batteries";

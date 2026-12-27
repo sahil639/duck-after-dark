@@ -8,16 +8,28 @@ import { createBattery } from "./game/battery.js";
 import { createPickups } from "./world/pickups.js";
 import { createHud } from "./ui/hud.js";
 import { buildLevel } from "./world/level.js";
+import { createClutter } from "./world/clutter.js";
+import { createSpill } from "./world/spill.js";
+import { createStains } from "./world/stains.js";
 import { createItems } from "./world/items.js";
 import { createDust } from "./world/dust.js";
 import { drawNote, polaroid } from "./world/art.js";
+import { BOOKS } from "./world/covers.js";
 import { createRun } from "./game/run.js";
 import { image, loadModels } from "./core/slots.js";
 import "@fontsource/reenie-beanie/400.css";
 import { createPost } from "./render/post.js";
+import { createGrade } from "./render/grade.js";
+import { createLightmap } from "./render/lightmap.js";
+import { loadAir, loadRoom } from "./render/surface.js";
+import { loadSkins, loadDesk } from "./render/skins.js";
+import { quality } from "./render/quality.js";
 import { createAudio } from "./core/audio.js";
-import { settings, onChange } from "./core/settings.js";
+import { settings, onChange, choose } from "./core/settings.js";
 import { api } from "./core/api.js";
+import { rewards, seenScenes } from "./core/rewards.js";
+import { createTale } from "./game/tale.js";
+import { skull } from "./boss/remains.js";
 import { createMenus } from "./ui/menus.js";
 import { createCaptions } from "./ui/captions.js";
 import { createNav } from "./monsters/nav.js";
@@ -26,27 +38,32 @@ import { createCrawler } from "./monsters/crawler.js";
 import { createPostits } from "./monsters/postits.js";
 import { faceMaps } from "./monsters/models.js";
 import { createDirector } from "./game/director.js";
+import { createHatchling } from "./monsters/hatchling.js";
+import { createScares } from "./game/scares.js";
+import { createMusic } from "./core/music.js";
 import { createDeath } from "./game/death.js";
 import { RAPIER } from "./core/physics.js";
+import { createFight } from "./boss/fight.js";
+import hatchlingBoss from "./boss/hatchling.js";
 import level from "./levels/late-shift.js";
 
-const { camera: cam, duck: feel, glow, look, battery, pickup, finale, death } = config;
+const { camera: cam, duck: feel, glow, look, room, battery, pickup, finale, death } = config;
 let calm = settings.lessFlash;
 const { degToRad, damp } = THREE.MathUtils;
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector("#game"), antialias: false, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.BasicShadowMap; // the soft edges come from render/surface.js
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color("#000");
 const camera = new THREE.PerspectiveCamera(cam.fov, 1, 1, 120);
-const post = createPost(renderer, scene, camera, look);
+const post = createPost(renderer, scene, camera, look, await createGrade(config.grade), config);
 
-const [physics, notePaper, photo, faceArt] = await Promise.all([
-  createPhysics(config.world.gravity), image("note"), image("polaroid"),
-  Promise.all(Array.from({ length: 8 }, (_, i) => image(`faces/face-0${i + 1}`))), loadModels(),
+const [physics, notePaper, photo, mugPhoto, faceArt, covers] = await Promise.all([
+  createPhysics(config.world.gravity), image("note"), image("polaroid"), image("mug"),
+  Promise.all(Array.from({ length: 8 }, (_, i) => image(`faces/face-0${i + 1}`))),
+  Promise.all(Object.keys(BOOKS).map(async (id) => [id, { yours: await image(`books/${id}`), full: await image(`books/${id}-full`) }])), loadModels(),
   document.fonts.load('40px "Reenie Beanie"'), document.fonts.load('700 40px "Geist Mono"'),
 ]);
 
@@ -58,8 +75,10 @@ noteMap.anisotropy = 8;
 const run = createRun();
 const paintNote = () => { drawNote(noteCanvas.getContext("2d"), 1024, run.list, run.found, notePaper); noteMap.needsUpdate = true; };
 
-const extras = { noteMap, photo: polaroid(photo) };
+const extras = { noteMap, photo: polaroid(photo), mugPhoto, covers: Object.fromEntries(covers) };
+const skinsReady = loadSkins(renderer).catch((e) => console.warn("Some textures did not load", e)); // the desk works without them, just plainer
 const world = buildLevel(level, physics, extras);
+const moonlight = await createLightmap(world, room), [setAir] = await Promise.all([loadAir(moonlight.ambient), loadRoom(renderer, scene).catch(() => {})]);
 const duck = createDuck();
 const walker = createController(physics, level.spawn, feel);
 const power = createBattery(battery, pickup);
@@ -69,7 +88,10 @@ const items = createItems(level, config.items, world, extras);
 const dust = createDust(config.world.dust);
 const audio = createAudio(config.sound);
 const hud = createHud({ onStart: () => wake(), onRetry: () => restart() });
-scene.add(world.root, duck.root, pickups.root, items.root, dust.points);
+const clutter = createClutter(level), glassAt = level.props.find((p) => p.kind === "tumbler");
+const spill = level.spill && createSpill({ ...level.spill, glass: glassAt, size: glassAt.size }, scene);
+const stains = createStains(level.stains, level.desk);
+scene.add(clutter.root, world.root, duck.root, pickups.root, items.root, dust.points);
 
 // The desk lamp: dark until the switch is pressed.
 const deskLamp = world.find("lamp").group;
@@ -81,6 +103,7 @@ beam.castShadow = true;
 beam.shadow.mapSize.set(2048, 2048);
 beam.shadow.bias = -0.0005;
 beam.shadow.normalBias = 0.05;
+beam.shadow.radius = 5;
 beam.shadow.autoUpdate = false;
 const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowDot(), color: "#52ff80", blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, opacity: 0 }));
 halo.scale.setScalar(5);
@@ -92,12 +115,23 @@ nav.ignore.add(world.find("stapler").body.handle);
 const faces = faceMaps(faceArt), kit = { level, world, nav, audio, items, scene, faces };
 const monsters = { stapler: createStapler(config.stapler, kit), crawler: createCrawler(config.crawler, kit), postits: createPostits(config.postits, kit) };
 const beasts = Object.values(monsters);
-const director = createDirector(config.pace, { world, audio, hud, scene, postits: monsters.postits });
+const director = createDirector(config.pace, { postits: monsters.postits });
+const beast = createHatchling(config.hatchling, { scene, audio, renderer, camera });
+const scares = createScares(config.scares, { world, audio, hud, nav, scene, faces, clutter, beast, level, cameraAt: camera.position }), music = createMusic(config.music, audio);
 const ringMark = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ringArt(), color: "#ffd9a0", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
 scene.add(ringMark);
+const BOSSES = { hatchling: hatchlingBoss }; // boss 2 and 3 go here, and their numbers in config.bosses
 let staged = false; // while the death scene plays, the desk is cleared
-const stageDesk = (on) => { staged = on; world.props.forEach((p) => { if (on) { p.wasSeen = p.group.visible; p.group.visible = false; } else if (p.wasSeen !== undefined) p.group.visible = p.wasSeen; }); };
-const deathScene = createDeath({ scene, duck, world, audio, faces, hide: stageDesk });
+const stageDesk = (on) => { staged = on; showDesk(); };
+const showDesk = () => { // the real desk is away in the last scene and in the boss arena
+  const show = !staged && !fight?.on, stays = !staged; // some things stay for the fight
+  clutter.root.visible = stays; if (spill) spill.root.visible = show;
+  world.cables.forEach((c) => (c.visible = show || (stays && c.userData.stays)));
+  world.props.forEach((p) => { p.group.visible = (show || (stays && p.stays)) && p.body.isEnabled(); });
+  if (fight) { fight.arena.root.visible = fight.marks.root.visible = !staged; if (staged) fight.leftovers.root.visible = false; }
+};
+const tale = createTale({ scene, audio, extras });
+const deathScene = createDeath({ scene, duck, audio, faces, hide: stageDesk, beast, lend: (to) => { scares.lent = to; } });
 
 function ringArt() {
   const c = Object.assign(document.createElement("canvas"), { width: 256, height: 256 }), x = c.getContext("2d"), g = x.createRadialGradient(128, 128, 70, 128, 128, 127);
@@ -114,39 +148,43 @@ function glowDot() {
 
 const lamp = new THREE.PointLight(glow.color, 0, 1, glow.falloff);
 lamp.castShadow = true;
-lamp.shadow.mapSize.set(1024, 1024);
 lamp.shadow.camera.near = 0.3;
-lamp.shadow.bias = -0.002;
-lamp.shadow.normalBias = 0.04;
-const workLights = new THREE.HemisphereLight("#fff", "#998", 0);
-scene.add(lamp, workLights);
+lamp.shadow.bias = 0;
+lamp.shadow.normalBias = 0;
+const roomLight = new THREE.HemisphereLight("#fff", "#998", 0);
+scene.add(lamp, roomLight);
+if (spill) {
+  spill.mirror(duck.root, ...["notepad", "scrap", "keyboard", "sketchbook"].map((k) => world.find(k).group), monsters.crawler.root, monsters.postits.root, world.find("stapler").group);
+  for (const l of [lamp, beam, roomLight]) l.layers.enable(1);
+}
 
 const me = walker.state;
-const want = new THREE.Vector3(), focus = me.pos.clone(), aim = new THREE.Vector3(), chest = new THREE.Vector3();
+const want = new THREE.Vector3(), focus = me.pos.clone(), aim = new THREE.Vector3(), eyeOn = new THREE.Vector3(), chest = new THREE.Vector3();
 let looked = 0, paused = false; // how far the mouse has turned the view
-const viewTurn = () => degToRad(cam.turn) + looked;
-let mode = "off", working = false, scareKick = 0, lampOn = 0, clueGlow = 0, near = null, atSwitch = false;
-let scare = 0, isOff = 0, shake = 0, punch = 0, shot = 0.72, pullBack = 0, outFor = 0, clock = 0;
-let lastFlicker = 1, ping = 0, quackIn = 0, safe = 0, lastBite = null, danger = 0, fear = 0, beatIn = 0, stepIn = 0, noises = [];
-const drone = audio.loop("drone", { echo: 0 }), breath = audio.loop("breath", { echo: 0 }), sight = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
+// The boss at the end of the level
+let fight = null, arenaCells = null, cellsFor = 0;
+let falling = -1, dusk = 0, walkOn = null, heart = null; // seconds since the lights began to die, how dark that is, the walk to the switch, and the Ember Heart if you have it
+const viewTurn = () => (fight?.on ? fight.turn : degToRad(cam.turn)) + looked;
+let mode = "off", scareKick = 0, lampOn = 0, clueGlow = 0, near = null, atSwitch = false;
+let bossView = 0, scare = 0, isOff = 0, shake = 0, punch = 0, shot = 0.72, pullBack = 0, outFor = 0, clock = 0, focusOff = 0;
+let lastFlicker = 1, ping = 0, quackIn = 0, safe = 0, lastBite = null, bittenAt = 0, danger = 0, fear = 0, chased = 0, stepIn = 0, noises = [];
+const breath = audio.loop("breath", { echo: 0, bus: "music" }), sight = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
 const now = { ...glow.off };
+const wears = config.ducks.night; // the light of whoever you picked. All four are the same lamp inside
+const wearPower = () => { const p = wears.power; return p ? THREE.MathUtils.lerp(p.normal, p.bright, THREE.MathUtils.smoothstep(now.power, config.glow.normal.power, config.glow.bright.power)) : 1; };
+const warm = new THREE.Color(), cold = new THREE.Color(), skinTint = new THREE.Color(), coldSkin = new THREE.Color(0.72, 0.92, 0.82);
 const exit = new THREE.Vector3(level.exit.at[0], 0, level.exit.at[1]), deskMiddle = new THREE.Vector3(0, 1, -0.5);
 
-const labels = [...document.querySelectorAll(".keys span")];
-const paintKeys = () => {
-  const state = { 1: mode === "off", 2: mode === "normal", 3: mode === "bright", L: working };
-  labels.forEach((el) => el.classList.toggle("on", !!state[el.querySelector("kbd").textContent]));
-};
-const setMode = (m) => { if (run.phase === "play" && !paused) { if (m !== mode) audio.play("click", { gain: 0.25, rate: m === "bright" ? 1.5 : 1, echo: 0.2 }); mode = m; paintKeys(); } };
+const setMode = (m) => { if (run.phase === "play" && !paused) { if (m !== mode) audio.play("click", { gain: 0.25, rate: m === "bright" ? 1.5 : 1, echo: 0.2 }); mode = m; } };
 // Everything a monster knows about you
 const sense = {
   duck: me, exit,
   get view() { return viewTurn(); },
-  get mode() { return mode; }, get noises() { return noises; }, get finale() { return run.finale; }, get awake() { return director.awake; },
+  get mode() { return mode; }, get reach() { return now.radius; }, get mirror() { return !!spill && !!quality.now.mirror; }, get noises() { return noises; }, get finale() { return run.finale; }, get awake() { return director.awake; },
   // Is this spot in the duck's light, with nothing in the way?
   lit(p) {
     // A dying battery shrinks your safe circle, and every flicker is a chance for them to move.
-    const reach = Math.max(mode === "off" || (power.low && lastFlicker < 0.3) ? 0 : glow[mode].radius * 0.64 * power.strength, ping > 0.35 ? config.quack.reach : 0);
+    const reach = Math.max(mode === "off" || (power.low && lastFlicker < 0.3) ? 0 : glow[mode].radius * 0.64 * power.strength * (heart?.radius ?? 1), ping > 0.35 ? config.quack.reach : 0);
     const from = sight.origin, to = sight.dir;
     from.x = me.pos.x; from.y = me.pos.y + glow.height; from.z = me.pos.z;
     to.x = p.x - from.x; to.y = p.y + 1.2 - from.y; to.z = p.z - from.z;
@@ -158,7 +196,7 @@ const sense = {
   hurt(kind, amount, from) {
     if (safe > 0 || run.phase !== "play") return false;
     safe = config.hurt.safe;
-    lastBite = kind;
+    lastBite = kind; bittenAt = run.time;
     power.hit(amount);
     director.hurt();
     const dx = me.pos.x - from.x, dz = me.pos.z - from.z, d = Math.hypot(dx, dz) || 1, push = config.hurt.push;
@@ -171,6 +209,95 @@ const sense = {
     return true;
   },
 };
+if (level.boss) {
+  const plan = level.boss, numbers = config.bosses[plan.id];
+  fight = createFight(BOSSES[plan.id], numbers, plan, { scene, physics, audio, me, hud, sense, walker, beast, scares, faces, power, want, won: beaten, scenes: seenScenes, extras });
+  arenaCells = createPickups(plan, { ...pickup, ...numbers.batteries, most: numbers.batteries.onDesk }, { perch: ([x, y, z]) => ({ group: null, point: new THREE.Vector3(x, y, z) }) });
+  arenaCells.root.visible = false;
+  scene.add(arenaCells.root);
+}
+// Into the arena. from = which phase to start at
+function toBoss(from) {
+  if (!fight || run.phase === "title" || menus.busy) return;
+  if (!beast.ready) return hud.say("it is still waking up. try again in a moment.", 2.5);
+  pause(false);
+  hud.note(null); hud.end(null); hud.quiet();
+  audio.unlock();
+  if (!fight.on) fight.stats.deaths = 0;
+  if (from !== undefined) { fight.checkpoint = from; fight.row = fight.stats.deaths = 0; fight.assist = fight.stats.assisted = false; }
+  fight.on = true;
+  run.ticket = null; // came here with a test key, so there is no time to save
+  deal();
+  setMode("normal");
+  document.activeElement?.blur();
+}
+// You took the last object. Everything goes out
+function nightfall() {
+  falling = 0;
+  hud.quiet(); hud.prompt(null);
+  scares.reset(); monsters.stapler.sleep(); monsters.crawler.reset(); monsters.postits.reset();
+  audio.play("powerdown", { gain: 1.3, echo: 1 }); audio.play("crackle", { gain: 0.8 });
+  scareKick = 0.8; shake = 0.4;
+}
+function meetBoss() { // the same run goes on: time, batteries and quacks keep counting
+  fight.stop(); fight.on = true;
+  deal(true);
+  mode = "normal";
+}
+const fewer = () => Object.assign(arenaCells.c, { most: config.bosses[level.boss.id].batteries.onDesk }, config.bosses[level.boss.id].batteries, fight.now.batteries); // later phases have fewer batteries
+// The end screen of a lost fight
+const LOST = ["blind it with 3, then use a trap.", ["it hides in smoke. the fan blows it away.", "the first lunge is a lie. dodge the second.", "keep moving when coals fall.", "cables trip it, even in the smoke."]];
+const assistBox = document.querySelector(".assist input");
+assistBox.addEventListener("change", () => { fight.assist = assistBox.checked; if (fight.assist) fight.stats.assisted = true; });
+function lost() {
+  const line = LOST[fight.phase] ?? LOST[0], help = fight.row >= config.bosses[level.boss.id].assist.after;
+  assistBox.checked = fight.assist;
+  hud.end(run, { title: "LIGHTS OUT", line: Array.isArray(line) ? line[fight.stats.deaths % line.length] : line, rows: tally(fight.stats), assist: help || fight.assist });
+}
+function leaveBoss() { // back to the normal night
+  fight.on = false; run.to("dead"); // so it may start again at once
+  restart();
+}
+const tally = (s) => [["time", minutes(s.time)], ["blinded it", `${s.stuns}`], ["trap hits", `${s.hits}`], ["it hit you", `${s.struck}`], ["batteries", `${s.batteries}`], ["deaths", `${s.deaths}`], ...(s.assisted ? [["assist", "on"]] : [])];
+// It is over. Back on the real desk, in the dark, next to what is left of it
+function beaten(f, won) {
+  const { deaths, total, assisted } = f.stats, { ash, duck: at, path } = level.boss.after;
+  Object.assign(run, { boss: total, deaths, assist: assisted, gifts: rewards.give(...won), told: false });
+  hud.prompt(null); hud.quiet();
+  f.stop(); f.on = false;
+  document.body.removeAttribute("data-boss");
+  world.reset(); physics.step();
+  for (const p of world.props) p.body.setEnabled(true);
+  arenaCells.root.visible = false;
+  beasts.forEach((b) => b.reset()); monsters.stapler.sleep();
+  showDesk();
+  f.leftovers.root.position.set(ash[0], 0, ash[1]); f.leftovers.root.rotation.y = 0.75; f.leftovers.set(1, 1, 0.35);
+  const [to] = path;
+  walker.place(at[0], at[1], Math.atan2(to[0] - at[0], to[1] - at[1]));
+  looked = 0; focus.set(at[0], 0, at[1]); bossView = 0; shot = 0.62;
+  power.reset(); power.charge = 24; mode = "normal";
+  walkOn = path.map(([x, z]) => new THREE.Vector3(x, 0, z));
+  run.to("home");
+}
+// The steps of that walk. Returns the way to go
+function homeward() {
+  const to = walkOn[0], slow = run.since < 1.1;
+  if (slow) return want.set(0, 0, 0);
+  if (!to || run.since > 9) { if ((run.since > 9 || (walkOn.waited = (walkOn.waited ?? 0) + STEP) > 0.7)) win(); return want.set(0, 0, 0); }
+  want.set(to.x - me.pos.x, 0, to.z - me.pos.z);
+  if (want.length() < (walkOn.length > 1 ? 1.1 : 0.45)) walkOn.shift();
+  return want.normalize();
+}
+const minutes = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+const GIFTS = { ember: "Ember Heart: your light reaches further, and lasts longer, from the next level on", skull: "Hatchling Skull: a hat. put it on in the start menu" };
+function survived() { // the end screen after a boss
+  hud.end(run, { title: "YOU MADE IT", line: "the lamp is on. it is only a desk. for now.", rows: [["total time", minutes(run.time)], ["boss fight", minutes(run.boss)], ["deaths", `${run.deaths}`], ["batteries used", `${run.batteries}`], ...(run.assist ? [["assist", "on"]] : [])], gifts: run.gifts.map((g) => GIFTS[g]) });
+}
+function tellTale() {
+  run.to("tale");
+  music.resolve(false);
+  tale.start(() => { run.told = true; run.to("won"); run.since = 9; lampOn = calm ? 0.4 : 0.85; survived(); });
+}
 function quack() {
   if (run.phase !== "play" || paused || quackIn > 0) return;
   quackIn = config.quack.wait;
@@ -179,16 +306,31 @@ function quack() {
   duck.quack();
   audio.play(Math.random() < 0.6 ? "quack-1" : "quack-2", { gain: 0.9, echo: 1.2, rate: 1.05, spread: 0.12 });
   noises.push({ x: me.pos.x, z: me.pos.z, loud: config.noise.quack });
+  fight?.quack();
 }
-const deal = () => { // shuffle a fresh set of objects
-  deathScene.stop();
+let wearNext = null; // a duck picked during the death scene
+const deal = (keep) => { // shuffle a fresh set of objects. keep = the run goes on (into the boss fight, or a new try)
+  const old = keep && { time: run.time, batteries: run.batteries, quacks: run.quacks, found: run.found };
+  deathScene.stop(); tale.stop(); music.resolve(false);
+  falling = -1; dusk = 0; walkOn = null;
+  heart = level.number >= config.rewards.ember.from && rewards.has("ember") ? config.rewards.ember : null;
+  if (wearNext) dress(wearNext);
   audio.hush(false);
   noises = []; ping = quackIn = safe = danger = fear = looked = 0; lastBite = null;
-  walker.reset(); world.reset(); physics.step(); pickups.reset(); items.reset(); power.reset();
+  walker.reset(); world.reset(); physics.step(); power.reset();
+  if (!old) { stains.reset(); pickups.reset(); items.reset(); }
   run.reset(items.list);
+  if (old) Object.assign(run, old);
   nav.rescan();
   beasts.forEach((b) => b.reset());
   director.reset();
+  scares.reset();
+  const boss = !!fight?.on;
+  document.body.toggleAttribute("data-boss", boss);
+  for (const p of world.props) p.body.setEnabled(!boss || p.stays);
+  if (boss) { fight.start(); fewer(); arenaCells.reset(); } else fight?.stop();
+  if (arenaCells) arenaCells.root.visible = boss;
+  showDesk();
   hud.setList(run.list);
   paintNote();
   focus.copy(me.pos);
@@ -209,9 +351,10 @@ const wake = () => {
 };
 const restart = () => {
   if (run.phase === "intro" || run.phase === "title" || menus.busy) return;
+  if (["home", "tale"].includes(run.phase) || (run.phase === "dying" && outFor < death.skipAfter)) return; // the first second always plays
   pause(false);
-  deal();
-  run.ticket = api.start();
+  deal(fight?.on);
+  if (!fight?.on) run.ticket = api.start();
   hud.end(null);
   hud.quiet();
   setMode("normal");
@@ -224,6 +367,7 @@ const begin = () => { // from the start screen to the note
   audio.unlock();
   audio.play("switch", { gain: 0.6 });
   audio.play("crackle", { gain: 0.5 });
+  if (dev && fight && location.search.includes("boss")) { run.to("intro"); return toBoss(/boss=2/.test(location.search) ? 1 : 0); } // localhost:5180/?boss goes straight to the fight, ?boss=2 to phase 2
   run.to("intro");
   hud.note(noteCanvas);
   document.querySelector(".wake").focus({ preventScroll: true });
@@ -237,12 +381,13 @@ function pause(on) {
   if (!on) document.activeElement?.blur();
 }
 const menus = createMenus({
-  onPlay: begin, onResume: () => pause(false), onRestart: restart, onEscape: () => pause(!paused), result: () => run,
+  onPlay: begin, onResume: () => pause(false), onRestart: restart, onEscape: () => pause(!paused), result: () => run, autoQuality: quality.auto,
   onClick: () => { audio.unlock(); audio.play("click", { gain: 0.4, rate: 1.2, echo: 0.2 }); },
 });
 const NUMBERS = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 function interact() {
-  if (run.phase !== "play" || paused) return;
+  if (run.phase !== "play" || paused || falling >= 0) return;
+  if (fight?.on) return fight.use();
   if (near) {
     items.take(near);
     audio.play("chime", { gain: 0.35, rate: 1 + run.found.size * 0.12, spread: 0 });
@@ -253,7 +398,8 @@ function interact() {
     hud.tick(near.id);
     paintNote();
     duck.bounce(3.5);
-    if (run.finale) { hud.say("that's all of them. now RUN.", 3.5); audio.play("sting", { gain: 0.9, rate: 0.8, echo: 1 }); scareKick = 1; shake = 0.4; }
+    if (run.finale && fight && beast.ready) nightfall();
+    else if (run.finale) { hud.say("that's all of them. now RUN.", 3.5); audio.play("sting", { gain: 0.9, rate: 0.8, echo: 1 }); scareKick = 1; shake = 0.4; }
     else if (near.cursed) { hud.say("you should not have touched that.", 3); audio.play("sting", { gain: 0.7, rate: 0.6 }); monsters.postits.call(3, me.pos); scareKick = 1.4; shake = 0.35; }
     else hud.say(`${NUMBERS[run.left] ?? run.left} left`, 1.6);
   } else if (atSwitch) {
@@ -269,6 +415,7 @@ function win() {
   rocker.rotation.x = -0.2;
   audio.play("switch", { gain: 1 });
   audio.play("warm", { gain: 0.5, delay: 0.5, spread: 0 });
+  music.resolve(true);
   monsters.stapler.sleep(); monsters.crawler.reset(); monsters.postits.reset();
   beam.shadow.needsUpdate = true;
   shake = 0.25;
@@ -278,9 +425,15 @@ function win() {
 onPress("Digit1", () => setMode("off"));
 onPress("Digit2", () => setMode("normal"));
 onPress("Digit3", () => setMode("bright"));
-onPress("Space", () => run.phase === "play" && !paused && walker.hop());
+const skip = () => {
+  if (paused) return;
+  if (deathScene.canSkip && run.phase === "dying") deathScene.skip();
+  else if (run.phase === "tale" && tale.canSkip) tale.skip();
+  else if (run.phase === "play" && fight?.on && fight.canSkip) fight.skip();
+};
+onPress("Space", () => { if (run.phase === "play" && !paused && !(fight?.on && fight.canSkip)) { if (fight?.on && fight.noHop) duck.bounce(-3); else walker.hop(); } else skip(); });
 onPress("KeyE", interact);
-onPress("Enter", wake);
+onPress("Enter", () => { wake(); skip(); });
 onPress("KeyR", restart);
 onPress("KeyQ", quack);
 onPress("KeyM", () => hud.say(audio.mute() ? "sound off" : "sound on", 1.2));
@@ -289,47 +442,40 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { pau
 addEventListener("blur", () => pause(true));
 
 onChange("volume", (v) => audio.setVolume((v / 100) ** 1.6)); // ears hear quiet changes better than loud ones
+for (const k of ["music", "sfx", "ambience"]) onChange(k, (v) => audio.setBus(k, (v / 80) ** 1.6));
+onChange("fewerScares", audio.soften);
+onChange("lessGore", stains.ink);
 onChange("lessFlash", (v) => { calm = v; document.body.toggleAttribute("data-calm", v); });
 const captions = createCaptions(document.querySelector(".captions"), audio.side);
 audio.onSound = captions.hear;
 onChange("subtitles", captions.toggle);
+const hat = skull({ hat: true });
+hat.traverse((o) => { o.receiveShadow = false; o.layers.enable(1); });
+const putHat = () => { // the skull, if you won it and want it
+  hat.removeFromParent();
+  if (!settings.hat || !rewards.has("skull")) return;
+  const w = config.rewards.skull[settings.duck] ?? config.rewards.skull.night;
+  hat.scale.setScalar(w.size); hat.position.set(0, w.y, w.z); hat.rotation.set(w.tilt, 0, w.lean ?? 0.08);
+  duck.hat.add(hat);
+};
+const dress = (name) => { wearNext = null; duck.wear(name); putHat(); };
+onChange("duck", (name) => { if (deathScene.active) wearNext = name; else dress(name); }); // not while its head is off
+onChange("hat", putHat); onChange("name", putHat); // rewards belong to a name
 
 // Drag to look around the desk
 let dragging = false;
-renderer.domElement.addEventListener("pointerdown", (e) => { dragging = true; renderer.domElement.setPointerCapture(e.pointerId); });
+renderer.domElement.addEventListener("pointerdown", (e) => { skip(); dragging = true; renderer.domElement.setPointerCapture(e.pointerId); });
 renderer.domElement.addEventListener("pointermove", (e) => { if (dragging && !paused && run.phase === "play") looked -= e.movementX * settings.mouse * 0.00012; });
 for (const e of ["pointerup", "pointercancel"]) renderer.domElement.addEventListener(e, () => { dragging = false; });
 
 const dev = import.meta.env.DEV;
 if (!dev) document.querySelectorAll(".dev").forEach((el) => el.remove());
-if (dev) onPress("KeyL", () => { working = !working; paintKeys(); });
+if (dev) onPress("F9", () => { if (run.phase !== "play" || paused) return; const n = scares.test(sense); if (n) hud.say(`scare: ${n}`, n.length > 12 ? 4 : 1.2); });
+if (dev) { onPress("F10", () => (fight?.on && run.phase !== "dying" ? leaveBoss() : toBoss(0))); onPress("F11", () => toBoss(1)); }
 deal();
 run.to("title");
 menus.show("title");
-paintKeys();
-
-// Designer sliders, loaded only when asked for.
-let gui;
-if (dev) onPress("KeyT", async () => {
-  if (gui) return gui._hidden ? gui.show() : gui.hide();
-  const { default: GUI } = await import("three/addons/libs/lil-gui.module.min.js");
-  gui = new GUI({ title: "Sliders" });
-  const c = gui.addFolder("Camera");
-  c.add(cam, "distance", 12, 50); c.add(cam, "height", 20, 85); c.add(cam, "turn", -90, 90); c.add(cam, "fov", 15, 60); c.add(cam, "follow", 1, 12);
-  const l = gui.addFolder("Light");
-  l.add(glow.normal, "radius", 3, 25).name("normal radius"); l.add(glow.normal, "power", 5, 150).name("normal power");
-  l.add(glow.bright, "radius", 8, 45).name("bright radius"); l.add(glow.bright, "power", 20, 400).name("bright power");
-  l.add(glow, "height", 0.8, 5); l.add(glow, "softness", 0, 12); l.addColor(glow, "color");
-  const k = gui.addFolder("Look");
-  k.add(look, "bloom", 0, 3); k.add(look, "grain", 0, 0.5); k.add(look, "vignette", 0, 1);
-  const d = gui.addFolder("Duck");
-  d.add(feel, "speed", 2, 14); d.add(feel, "waddle", 0, 0.5);
-  d.add(feel, "sprint", 1, 3); d.add(feel, "accel", 1, 15); d.add(feel, "brake", 1, 15); d.add(feel, "hop", 6, 20); d.add(feel, "flap", 0, 18);
-  const b = gui.addFolder("Battery");
-  b.add(battery.drain, "normal", 0, 6).name("normal drain"); b.add(battery.drain, "bright", 0, 20).name("bright drain"); b.add(battery, "sprintDrain", 0, 10).name("sprint drain");
-  b.add(pickup, "boostTime", 0, 8).name("boost seconds"); b.add(pickup, "boostSpeed", 1, 3).name("boost speed"); b.add(pickup, "flash", 0, 500).name("light burst");
-  gui.add({ copy: () => navigator.clipboard.writeText(JSON.stringify(config, null, 2)) }, "copy").name("Copy my settings");
-});
+skinsReady.then(() => beast.load()).then(() => tale.ready(renderer, camera)).catch((e) => console.warn("The Hatchling did not load, so it stays away", e));
 
 const resize = () => {
   camera.aspect = innerWidth / innerHeight;
@@ -343,7 +489,7 @@ resize();
 function flicker(t) {
   if (run.phase === "intro") return 0;
   if (run.phase === "title") return !calm && Math.sin(t * 0.9) > 0.985 && Math.sin(t * 60) > 0 ? 0.3 : 1 + Math.sin(t * 7.3) * 0.02;
-  if (power.out) return outFor < 0.9 && !calm && Math.sin(outFor * 38) > 0.2 ? 0.5 * (1 - outFor) : 0;
+  if (power.out) return outFor < death.gutter && !calm && Math.sin(outFor * 38) > 0.2 ? 0.5 * (1 - outFor / death.gutter) : 0;
   const steady = 1 + Math.sin(t * 7.3) * 0.012 + Math.sin(t * 17.1) * 0.01;
   if (scareKick > 0 && !calm) return Math.sin(t * 47) + Math.sin(t * 29) > 0.4 ? 0.25 : steady;
   if (!power.low || calm) return steady;
@@ -356,9 +502,10 @@ function tick() {
   const input = axis(), a = viewTurn();
   want.set(input.x * Math.cos(a) - input.y * Math.sin(a), 0, -input.x * Math.sin(a) - input.y * Math.cos(a)).normalize();
   const live = run.phase === "play";
-  if (!live) want.set(0, 0, 0);
+  if (!live || (fight?.on && fight.held)) want.set(0, 0, 0);
+  if (run.phase === "home") homeward();
   const running = sprinting() && want.lengthSq() > 0;
-  const speed = feel.speed * (running ? feel.sprint : 1) * (power.boost > 0 ? pickup.boostSpeed : 1);
+  const speed = feel.speed * (run.phase === "home" ? config.aftermath.walk : 1) * (running ? feel.sprint : 1) * (power.boost > 0 ? pickup.boostSpeed : 1);
   world.beforeStep();
   walker.step(STEP, want, speed, duck.phase);
   physics.step();
@@ -371,13 +518,27 @@ function tick() {
       stepIn -= STEP * me.speed;
       if (stepIn < 0) { audio.play("step", { gain: running ? 0.5 : 0.22, rate: running ? 1 : 1.25, spread: 0.2, echo: 0.3 }); stepIn = 1.55; }
     }
+    if (falling >= 0) { // the lights die, and nothing else happens
+      falling += STEP; run.time += STEP; chased = 0; noises = [];
+      if (falling > config.nightfall.secs) meetBoss();
+    } else if (fight?.on) {
+      chased = 0; noises = [];
+      fight.step(STEP, mode);
+      run.time += STEP;
+      if (fight.live) power.step(STEP, mode, running, fight.drain * (heart?.drain ?? 1));
+      else power.flash *= Math.exp(-4.5 * STEP);
+      if (fight.phase !== cellsFor) { cellsFor = fight.phase; fewer(); }
+    } else {
     nav.update();
     director.step(STEP, sense, run);
-    for (const b of beasts) b.step(STEP, sense);
+    chased = beasts.some((b) => b.state === "chase") ? 1.5 : Math.max(0, chased - STEP); // stays true for a moment after
+    scares.step(STEP, sense, { found: run.found.size / Math.max(1, run.list.length - 1), danger, charge: power.charge, low: power.low, awake: director.awake, finale: run.finale, chased: chased > 0 });
+    if (!scares.holding) for (const b of beasts) b.step(STEP, sense); // while the Hatchling has the camera, nothing else may touch you
     noises = [];
     run.time += STEP;
-    power.step(STEP, mode, running, run.finale ? finale.drain : 1);
-    if (power.out) { run.to("dying"); outFor = 0; mode = "off"; paintKeys(); hud.prompt(null); hud.quiet(); audio.play("crackle", { gain: 0.8 }); audio.hush(true, 0.35); }
+    if (!scares.spared) power.step(STEP, mode, running, (run.finale ? finale.drain : 1) * (heart?.drain ?? 1));
+    }
+    if (power.out) { run.to("dying"); outFor = 0; mode = "off"; if (fight?.on) fight.died(); hud.prompt(null); hud.quiet(); audio.play("crackle", { gain: 0.8 }); audio.hush(true, 0.35); }
   }
   run.since += STEP;
   for (const e of walker.takeEvents()) {
@@ -387,6 +548,24 @@ function tick() {
   }
 }
 
+// Which feet are on the ground, and where
+const feet = [new THREE.Vector3(), new THREE.Vector3()];
+function feetDown() {
+  if (!me.grounded || staged) return [];
+  const k = Math.min(me.speed / feel.speed, 1), s = Math.sin(me.heading), c = Math.cos(me.heading);
+  return feet.filter((f, i) => {
+    const a = duck.phase + (i ? 0 : Math.PI), x = i ? 0.42 : -0.42, z = 0.45 + Math.cos(a) * 0.24 * k;
+    f.set(me.at.x + x * c + z * s, me.at.y, me.at.z - x * s + z * c);
+    return k < 0.15 || Math.sin(a) < 0.2;
+  });
+}
+let clicked = 0;
+function keyClick(at, pressed) {
+  if (run.phase !== "play" || clock - clicked < 0.035) return;
+  clicked = clock;
+  audio.play("key", { at, gain: (pressed ? 0.5 : 0.22) * config.sound.keys, rate: pressed ? 1 : 1.45, spread: 0.14, echo: 0.15 }); // only for your ears: monsters do not hear it
+}
+
 function draw(dt, blend) {
   clock += dt;
   const t = clock, a = viewTurn();
@@ -394,15 +573,24 @@ function draw(dt, blend) {
   world.draw(blend);
   if (power.out) outFor += dt;
   scareKick = Math.max(0, scareKick - dt);
-  pickups.root.visible = items.root.visible = run.phase !== "intro" && run.phase !== "title" && !staged;
-  if (run.phase === "play" || run.phase === "won") { for (const b of beasts) b.draw(dt, t); }
-  director.draw(dt, t, calm);
+  pickups.root.visible = items.root.visible = run.phase !== "intro" && run.phase !== "title" && !staged && !fight?.on;
+  if (fight?.on) arenaCells.root.visible = !staged;
+  if (["play", "won", "home"].includes(run.phase) && !fight?.on) { for (const b of beasts) b.draw(dt, t); }
+  scares.draw(dt, t, calm, run.phase === "play", me);
+  shake = Math.max(shake, scares.takeShake());
+  if (falling >= 0) { // it is already breathing, all around you
+    dusk = calm ? THREE.MathUtils.smoothstep(falling, 0, config.nightfall.dies) : falling > config.nightfall.dies ? 1 : [0.7, 0.1, 0.9, 0.35, 0.95, 0.6][Math.floor((falling / config.nightfall.dies) * 6)];
+    const turn = falling * 0.9, k = THREE.MathUtils.smoothstep(falling, 0.8, 3.4), far = 9 - 5 * k;
+    beast.breathe(k * config.nightfall.breath, chest.set(me.at.x + Math.sin(turn) * far, 3, me.at.z + Math.cos(turn) * far));
+  }
+  if (fight?.on && !staged) { fight.draw(dt, t, camera); shake = Math.max(shake, fight.takeShake()); }
 
-  if (run.phase === "play" && pickups.update(dt, t, me.at)) {
+  if (run.phase === "play" && (fight?.on ? arenaCells : pickups).update(dt, t, me.at)) {
     power.refill();
+    if (fight?.on) fight.stats.batteries++;
     run.batteries++;
     hud.zap();
-    audio.play("zap", { gain: 0.7 });
+    audio.play(`battery-${config.sound.battery}`, { gain: config.sound.batteryGain, echo: 0.2, spread: 0.02 });
     duck.bounce(6);
     shake = 0.5;
     punch = 1;
@@ -410,31 +598,37 @@ function draw(dt, blend) {
   duck.root.position.copy(me.at);
   duck.root.rotation.y = me.heading;
   mood(dt);
-  duck.animate(dt, t, me, feel, fear);
-  world.pressKeys(me.at, dt);
+  if (deathScene.active) duck.animate(dt * deathScene.act.pace, t, deathScene.act, feel, deathScene.act.fear);
+  else duck.animate(dt, t, me, feel, fear);
+  world.pressKeys(feetDown(), dt, keyClick);
 
   const seen = run.phase === "title" ? "normal" : mode, target = glow[seen];
-  for (const k of ["radius", "power", "body"]) now[k] = damp(now[k], target[k], glow.fade, dt);
-  isOff = damp(isOff, seen === "off" ? 1 : 0, glow.fade, dt);
+  for (const k of ["radius", "power", "body"]) now[k] = scares.snap ? target[k] * (k === "radius" ? heart?.radius ?? 1 : 1) : damp(now[k], target[k] * (k === "radius" ? heart?.radius ?? 1 : 1), wears.fade, dt);
+  isOff = damp(isOff, seen === "off" ? 1 : 0, wears.fade, dt);
   scare = damp(scare, scareKick > 0 ? 1 : power.out ? 0.6 : 0, 5, dt);
   lastFlicker = flicker(t);
-  const f = lastFlicker * power.strength, burst = power.flash * (calm ? 0.25 : 1);
+  const f = lastFlicker * power.strength * (1 - scares.light) * (1 - 0.97 * dusk) * (fight?.on && !power.out ? (1 - 0.94 * fight.dark) * (1 - config.bosses[level.boss.id].hazards.smoke.dims * fight.fire.choke) : 1), burst = power.flash * (calm ? 0.25 : 1);
   ping = Math.max(0, ping - dt * 1.5);
   const sonar = power.out ? 0 : ping * ping * (calm ? 0.4 : 1);
-  duck.setGlow(power.out ? f : now.body * f + burst * 0.5 + sonar * 0.7, isOff);
+  // The colour turns from warm to sickly as the battery drains.
+  const ill = run.phase === "title" || run.phase === "intro" || run.phase === "won" || run.phase === "home" ? 0 : 1 - THREE.MathUtils.smoothstep(power.charge, 4, glow.coldFrom);
+  lamp.color.copy(warm.set(wears.color)).lerp(cold.set(glow.cold), ill).lerp(cold.set("#ff3a10"), scares.red * 0.9);
+  duck.setGlow(power.out ? f : now.body * f + burst * 0.5 + sonar * 0.7, isOff, skinTint.setRGB(1, 1, 1).lerp(coldSkin, ill));
+  hat.userData.light(0.05 + 1.05 * Math.min(1, power.out ? f : now.body * f * 0.8) + 0.5 * lampOn);
   ringMark.position.set(me.at.x, me.at.y + 0.08, me.at.z);
   ringMark.scale.setScalar(1 + (1 - ping) * config.quack.reach);
   ringMark.material.opacity = ping * 0.5;
   ringMark.visible = ping > 0;
-  lamp.color.set(glow.color);
-  lamp.intensity = (power.out ? glow.normal.power : now.power) * f + burst * pickup.flash + sonar * config.quack.power;
+  lamp.intensity = (power.out ? glow.normal.power : now.power) * f * wearPower() + burst * pickup.flash + sonar * config.quack.power;
   lamp.distance = power.out ? glow.normal.radius : Math.max(now.radius, ping > 0 ? config.quack.reach * Math.min(1, ping * 2) : 0) + burst * 40;
   lamp.decay = glow.falloff;
-  lamp.shadow.radius = glow.softness;
-  lamp.position.set(me.at.x, me.at.y + glow.height, me.at.z);
+  lamp.shadow.radius = glow.size;
+  lamp.position.set(me.at.x, me.at.y + (wears.height ?? glow.height), me.at.z);
   story(dt, t);
+  spill?.update(dt, t, lamp, me, now.body * f, lampOn);
+  spill?.ghost(scares.big === "reflection" ? beast.ember : 0);
   items.update(dt, t, me.at, lamp.distance);
-  dust.update(t, me.at, lamp.distance, Math.min(1, lamp.intensity / 20));
+  dust.update(t, me.at, lamp.distance, Math.min(1, lamp.intensity / glow.normal.power), staged ? 0 : Math.min(1, pullBack * 1.5));
   clueGlow = damp(clueGlow, mode === "bright" && !power.out ? 1 : 0, 3, dt);
   world.showClues(clueGlow);
 
@@ -446,57 +640,91 @@ function draw(dt, blend) {
   if (run.phase === "intro") { zoom = 0.72; aim.x += 2.4; aim.z -= 1.7; }
   if (run.phase === "title") { zoom = 0.62; aim.x -= Math.cos(a) * 2.3; aim.z += Math.sin(a) * 2.3; }
   if (run.phase === "dying") zoom = 0.8;
+  if (run.phase === "home") { zoom = 0.86; ease = 2.2; }
   shot = damp(shot, zoom, run.phase === "won" ? 1.1 : 2.2, dt);
   focus.lerp(aim, 1 - Math.exp(-ease * dt));
   pullBack = damp(pullBack, Math.max(0, me.speed / feel.speed - 1), 3, dt);
   shake *= Math.exp(-7 * dt);
   punch *= Math.exp(-5 * dt);
-  const e = degToRad(cam.height), far = cam.distance * shot * (1 + pullBack * 0.1), r = far * Math.cos(e);
+  const S = fight?.on && fight.shot.k > 0.002 && run.phase === "play" ? fight.shot : scares.shot, K = calm && !S.cut ? Math.min(S.k, 0.7) : S.k, mixTo = THREE.MathUtils.lerp; // a scare can borrow the camera
+  eyeOn.copy(focus);
+  if (S.at) eyeOn.lerp(S.at, S.look * K);
+  const B = fight?.on && ["play", "beaten"].includes(run.phase) ? config.bosses[level.boss.id].camera : null; // a boss fight has its own camera: behind you, with the boss ahead
+  bossView = damp(bossView, B ? 1 : 0, B ? 2.4 : 20, dt);
+  if (B) { eyeOn.x += (fight.pos.x - me.at.x) * B.look * bossView * (1 - K); eyeOn.z += (fight.pos.z - me.at.z) * B.look * bossView * (1 - K); }
+  const Q = config.bosses[level.boss?.id]?.camera ?? cam, V = B ? bossView : 0;
+  const e = degToRad(mixTo(mixTo(cam.height, Q.height, V), S.height, K)), far = mixTo(mixTo(cam.distance, Q.distance, V) * shot * (1 + pullBack * 0.1), S.distance, K), r = far * Math.cos(e), lift = 0.8 + (Q.lift ?? 0) * V + S.lift * K;
   const jolt = calm ? 0 : shake * look.shake;
-  camera.position.set(focus.x + Math.sin(a) * r + Math.sin(t * 61) * jolt, focus.y + 0.8 + far * Math.sin(e) + Math.sin(t * 73) * jolt, focus.z + Math.cos(a) * r);
-  camera.lookAt(focus.x, focus.y + 0.8, focus.z);
-  const fov = cam.fov + (calm ? 0 : punch * 5);
-  if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  camera.position.set(eyeOn.x + Math.sin(a) * r + Math.sin(t * 61) * jolt, eyeOn.y + 0.8 + far * Math.sin(e) + Math.sin(t * 73) * jolt, eyeOn.z + Math.cos(a) * r);
+  camera.lookAt(eyeOn.x, eyeOn.y + lift, eyeOn.z);
+  const fov = mixTo(mixTo(cam.fov, Q.fov, V), S.fov, K) + (calm ? 0 : punch * 5);
+  camera.fov = fov + focusOff * 5 * config.lens.breathe; // the view widens a hair while the focus catches up
+  camera.updateProjectionMatrix();
+  const snap = fight?.on ? fight.pos : world.find("stapler").body.translation();
+  if (tale.on) tale.update(dt, { camera, lamp, calm });
+  if (tale.on) post.lens.move(0, tale.focus.x, 0, tale.focus.z, 6); else post.lens.move(0, me.at.x, me.at.y + 1, me.at.z, 1.9);
+  post.lens.move(1, snap.x, snap.y + 0.8, snap.z, 2.8);
+  const lunging = run.phase === "play" && monsters.stapler.state === "chase";
+  post.lens.streak = calm || run.phase !== "play" ? 0 : damp(post.lens.streak, lunging ? 1 : Math.min(1, pullBack * 1.7), 9, dt);
+  Object.assign(post.air.now, { t, lamp, fog: staged ? 0.5 : 1, flare: (calm ? 0.4 : 1) * THREE.MathUtils.smoothstep(lamp.intensity, glow.normal.power * 1.6, glow.bright.power) });
   world.fadeBlockers(camera.position, chest.copy(me.at).setY(me.at.y + 1), dt);
   if (deathScene.active && run.phase === "dying") {
-    if (deathScene.update(dt, t, { camera, lamp, calm })) { run.to("dead"); hud.end(run); }
+    if (deathScene.update(dt, t, { camera, lamp, calm, power: death.light, falloff: death.falloff })) { run.to("dead"); if (fight?.on) lost(); else hud.end(run); }
   }
+  focusOff = post.refocus(dt, tale.on ? chest.copy(tale.focus) : scares.focus ? chest.copy(scares.focus) : deathScene.active ? chest.copy(deathScene.focus) : chest.copy(duck.root.position).setY(duck.root.position.y + 1), t, calm ? 0 : fear, staged || fight?.on ? config.lens.death : 1);
   audio.listen(me.at, camera);
   hud.update(power, mode, run);
-  post.update(scare + (calm ? 0 : punch * 0.6));
+  hud.seek(run.phase === "play" && falling < 0 && power.charge < config.battery.seekAt && !(fight?.on && !fight.live) ? toBattery() : null);
+  // The baked light belongs to the full desk, so it goes out when the desk is cleared for the last scene.
+  const away = staged || fight?.on || tale.on, moon = away ? 0 : room.moon * (1 - dusk);
+  moonlight.tune(moon, away ? 0 : room.corners);
+  setAir(moon);
+  scene.environmentIntensity = deathScene.dark ? 0 : room.glint * (1 - dusk);
+  hud.redden(calm ? 0 : deathScene.hit * 0.55);
+  hud.skip((deathScene.canSkip && run.phase === "dying") || (run.phase === "play" && !!fight?.on && fight.canSkip) || (run.phase === "tale" && tale.canSkip));
+  post.update(scare + (calm ? 0 : punch * 0.6), fear, run.phase === "play" ? 1 - THREE.MathUtils.smoothstep(power.charge, 4, 45) : 0, calm ? 0 : deathScene.hit);
+}
+
+// Which way something is, as you see it on screen
+const onScreen = (dx, dz) => { const a = viewTurn(); return Math.atan2(dx * Math.cos(a) - dz * Math.sin(a), -dx * Math.sin(a) - dz * Math.cos(a)); };
+function toBattery() { // null = there is none right now
+  const cells = (fight?.on ? arenaCells : pickups).items.filter((i) => i.spot).map((i) => i.group.position), far = (p) => Math.hypot(p.x - me.at.x, p.z - me.at.z), p = cells.sort((p, q) => far(p) - far(q))[0];
+  return p ? onScreen(p.x - me.at.x, p.z - me.at.z) : null;
 }
 
 // The switch, the lamp, the win and the death.
 function story(dt, t) {
-  const live = run.phase === "play";
-  near = live ? items.nearest(me.at) : null;
-  atSwitch = live && Math.hypot(me.at.x - exit.x, me.at.z - exit.z) < finale.switchReach;
-  if (live) hud.prompt(near ? `pick up the ${near.name}` : atSwitch ? "press the lamp switch" : null);
+  const live = run.phase === "play" && falling < 0, inFight = !!fight?.on;
+  near = live && !inFight ? items.nearest(me.at) : null;
+  atSwitch = live && !inFight && Math.hypot(me.at.x - exit.x, me.at.z - exit.z) < finale.switchReach;
+  if (live && inFight) { const h = fight.hint; hud.prompt(h?.words, h?.key); }
+  else if (live) hud.prompt(near ? `pick up the ${near.name}` : atSwitch ? "press the lamp switch" : null);
   if (live && run.finale) {
     // Arrow points at the lamp as you see it on screen.
-    const a = viewTurn(), dx = exit.x - me.at.x, dz = exit.z - me.at.z;
-    hud.point(Math.atan2(dx * Math.cos(a) - dz * Math.sin(a), -dx * Math.sin(a) - dz * Math.cos(a)));
+    hud.point(onScreen(exit.x - me.at.x, exit.z - me.at.z));
   }
-  const ready = live && run.finale, won = run.phase === "won", pulse = 0.6 + 0.4 * Math.sin(t * 6);
+  const ready = (live && !inFight && run.finale) || run.phase === "home", won = run.phase === "won", pulse = 0.6 + 0.4 * Math.sin(t * 6);
   switchLed.material.color.set(ready || won ? "#52ff80" : "#ff2a12").multiplyScalar(ready ? 1 + pulse * 2 : 1.6);
   switchLed.getWorldPosition(halo.position);
   halo.material.opacity = ready ? 0.25 + pulse * 0.3 : 0;
 
   lampOn = won ? Math.min(1, run.since < 0.5 && !calm ? (Math.sin(run.since * 60) > 0 ? 0.5 : 0.05) : lampOn + dt * 1.4) : 0;
-  beam.intensity = lampOn * 95;
-  workLights.intensity = working ? 2.2 : lampOn * 0.75;
+  beam.intensity = lampOn * config.aftermath.lamp;
+  roomLight.intensity = lampOn * config.aftermath.room;
   bulb.material.color.set("#ffe2b0").multiplyScalar(lampOn * 3);
   if (won) {
     // It is only a desk. Except the stapler turns to look.
     const s = world.find("stapler");
     if (run.since > 2.2 && run.since < 6 && s.body.isEnabled()) { world.lookAt(s, me.at, 0.55 * dt); beam.shadow.needsUpdate = true; }
-    if (run.since > 4.6 && run.since - dt <= 4.6) hud.end(run);
+    if (run.boss === undefined) { if (run.since > 4.6 && run.since - dt <= 4.6) hud.end(run); }
+    else if (!run.told && run.since > config.aftermath.lit) tellTale();
   }
-  if (run.phase === "dying" && !deathScene.active && outFor > 0.9 + death.silence) {
+  if (run.phase === "dying" && !deathScene.active && outFor > death.gutter) {
     audio.hush(false, 0.3);
     monsters.crawler.reset(); monsters.postits.reset();
     monsters.crawler.draw(0, t); monsters.postits.draw(9, t);
-    deathScene.start(lastBite ?? ["stapler", "crawler", "postits"][Math.floor(Math.random() * 3)], me.at, viewTurn(), !settings.lessGore);
+    const who = inFight ? level.boss.id : lastBite && run.time - bittenAt < death.bitten ? lastBite : "hatchling"; // nobody near? Then the dark itself comes
+    deathScene.start(who, me.at, viewTurn(), !settings.lessGore);
   }
 }
 
@@ -505,25 +733,42 @@ function mood(dt) {
   const live = run.phase === "play";
   let close = 0;
   if (live) for (const b of beasts) if (b.active) close = Math.max(close, 1 - Math.hypot(b.pos.x - me.at.x, b.pos.z - me.at.z) / 15);
+  const boss = live && fight?.on;
+  if (boss) close = 0.25;
   danger = damp(danger, Math.max(0, close), close > danger ? 4 : 0.7, dt);
   fear = damp(fear, live ? Math.min(1, danger * 1.2 + (safe > 0 ? 0.6 : 0) + (power.low ? 0.25 : 0)) : 0, 3, dt);
-  const pulse = Math.max(danger, live && power.low ? 0.45 : 0);
-  beatIn -= dt;
-  if (live && pulse > 0.12 && beatIn < 0) {
-    audio.play("thump", { gain: 0.25 + pulse * 0.75, spread: 0.02, echo: 0 });
-    audio.play("thump", { gain: 0.15 + pulse * 0.5, rate: 0.85, delay: 0.17, spread: 0.02, echo: 0 });
-    beatIn = 1.15 - pulse * 0.7;
-  }
-  breath.set(live ? Math.max(0, danger - 0.2) * 0.55 : 0, 1 + danger * 0.7);
-  drone.set(live ? 0.12 + director.heat * 0.16 + danger * 0.1 : run.phase === "dying" ? 0.2 : run.phase === "intro" || run.phase === "title" ? 0.12 : 0, 1);
+  breath.set(live && !scares.silent ? Math.max(0, danger - 0.2) * 0.55 : 0, 1 + danger * 0.7);
+  const { phase } = run, calmly = phase === "title" || phase === "intro";
+  music.update(dt, {
+    on: live || calmly ? 1 : 0, tension: calmly ? 0.42 : scares.tension, danger: boss ? 0.9 : live ? danger : 0, silent: falling >= 0 || (boss ? fight.silent : live && scares.silent) || phase === "dying",
+    chase: live && (boss ? fight.phase > 0 || (fight.live && fight.health < fight.full * 0.45) : run.finale || chased > 0) ? 1 : 0, hatchling: boss ? 1 : live ? scares.near : 0, burning: boss && fight.phase > 0 ? 1 : 0, pulse: live ? Math.max(danger, power.low ? 0.45 : 0) : 0,
+    weak: live ? 1 - Math.min(1, power.charge / config.music.sagBelow) : 0,
+  });
 }
 
-// Slow computer? Trade a little sharpness for smooth movement.
-const SHARP = [1.5, 1.25, 1, 0.8];
-let sharp = SHARP.findIndex((s) => s <= devicePixelRatio), slowFor = 0;
-if (sharp < 0) sharp = SHARP.length - 1;
+// Picture quality: Low to Ultra, from config.quality.
+const SHARP = [2, 1.5, 1.25, 1, 0.8];
+let sharp = 0, slowFor = 0;
+onChange("quality", () => {
+  const q = quality.now, limit = Math.min(q.pixels, devicePixelRatio);
+  sharp = Math.max(0, SHARP.findIndex((s) => s <= limit));
+  renderer.setPixelRatio(SHARP[sharp]);
+  post.apply();
+  dust.share(q.dust);
+  beast.dress().catch((e) => console.warn("The Hatchling kept its old skin", e));
+  for (const l of [lamp, beam]) { l.shadow.mapSize.setScalar(l === beam ? 2048 : q.shadow); l.shadow.map?.dispose(); l.shadow.map = null; l.shadow.needsUpdate = true; }
+  scene.traverse((o) => { for (const m of [o.material ?? []].flat()) if (m.isMeshStandardMaterial) { if (m.userData.coat) m.clearcoat = q.coat * m.userData.coat; m.needsUpdate = true; } });
+  clutter.thin();
+  stains.sharpness(q.stains);
+  spill?.apply();
+  loadDesk(q.wood).catch((e) => console.warn("The desk photo did not load", e));
+  moonlight.load(q.bake).catch(() => {});
+  resize();
+});
+
+// Slow computer? Trade a little sharpness for smooth movement. Never when the player picked the quality.
 function keepSmooth(dt) {
-  if (document.hidden || paused) return;
+  if (document.hidden || paused || quality.level !== quality.auto) return;
   slowFor = dt > 0.024 ? slowFor + dt : Math.max(0, slowFor - dt * 2);
   if (slowFor < 2.5 || sharp === SHARP.length - 1) return;
   slowFor = 0;
@@ -533,6 +778,7 @@ function keepSmooth(dt) {
 
 let last = performance.now(), owed = 0;
 const advance = (dt) => {
+  if (fight?.on && run.phase === "play") dt *= calm ? Math.max(0.5, fight.tempo) : fight.tempo; // slow motion
   owed += dt;
   while (owed >= STEP) { tick(); owed -= STEP; }
   draw(dt, owed / STEP);
@@ -545,4 +791,4 @@ renderer.setAnimationLoop((ms) => {
   post.composer.render(dt);
 });
 
-if (import.meta.env.DEV) window.game = { menus, begin, pause, get paused() { return paused; }, get sharp() { return SHARP[sharp]; }, monsters, director, deathScene, audio, sense, nav, settings, stop: () => renderer.setAnimationLoop(null), get mode() { return mode; }, get fear() { return fear; }, advance, run, items, wake, interact, power, pickups, world, me, walker, setMode, renderer, camera, composer: post.composer };
+if (import.meta.env.DEV) window.game = { duck, tale, rewards, nightfall, get falling() { return falling; }, toBoss, get fight() { return fight; }, get arenaCells() { return arenaCells; }, stains, beast, scares, music, post, menus, begin, pause, get paused() { return paused; }, get sharp() { return SHARP[sharp]; }, monsters, director, deathScene, audio, sense, nav, settings, stop: () => renderer.setAnimationLoop(null), get mode() { return mode; }, get fear() { return fear; }, advance, run, items, wake, interact, power, pickups, world, me, walker, setMode, scene, config, quality, choose, post, skinsReady, spill, clutter, moonlight, renderer, camera, composer: post.composer };

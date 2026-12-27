@@ -30,6 +30,7 @@ export function createCrawler(c, { level, nav, audio, scene }) {
   };
 
   return {
+    root: model.root,
     kind: "crawler", pos,
     get state() { return state; },
     get active() { return state !== "idle" && state !== "home"; },

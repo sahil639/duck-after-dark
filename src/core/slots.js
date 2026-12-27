@@ -14,9 +14,13 @@ export async function image(name) {
   return img;
 }
 
-const models = new Map();
+const models = new Map(), LATER = ["models/hatchling.glb", "models/hatchling-burning.glb"]; // big ones with bones are fetched by whoever needs them
+export async function rigged(name) {
+  const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+  return new GLTFLoader().loadAsync(`/models/${name}.glb`);
+}
 export async function loadModels() {
-  const glbs = files.filter((f) => f.startsWith("models/") && f.endsWith(".glb"));
+  const glbs = files.filter((f) => f.startsWith("models/") && f.endsWith(".glb") && !LATER.includes(f));
   if (!glbs.length) return;
   const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
   const loader = new GLTFLoader();

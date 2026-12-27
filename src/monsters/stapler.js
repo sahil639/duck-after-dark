@@ -5,7 +5,8 @@ export function createStapler(c, { world, nav, audio, items }) {
   const prop = world.find("stapler"), { body, group } = prop;
   const jaw = group.getObjectByName("jaw") ?? new THREE.Group(), inside = ["mouth", "tongue"].map((n) => group.getObjectByName(n)).filter(Boolean);
   const pos = new THREE.Vector3(), v = new THREE.Vector3(), q = new THREE.Quaternion(), aim = new THREE.Vector3();
-  let state = "idle", since = 0, open = 0, wantOpen = 0, bitten = false, moveIn = 0, clickIn = 2, dazzled = 0;
+  let state = "idle", since = 0, open = 0, wantOpen = 0, bitten = false, moveIn = 0, clickIn = 2, dazzled = 0, gap = 99;
+  const lick = group.getObjectByName("tongue"), reach = lick ? new THREE.Box3().setFromBufferAttribute(lick.geometry.attributes.position).max.z : 1;
   const go = (s) => { state = s; since = 0; };
   const facing = () => v.set(0, 0, 1).applyQuaternion(q.copy(body.rotation()));
 
@@ -20,6 +21,7 @@ export function createStapler(c, { world, nav, audio, items }) {
       since += dt;
       pos.copy(body.translation());
       const duck = x.duck.pos, dist = Math.hypot(duck.x - pos.x, duck.z - pos.z), level = Math.abs(duck.y - pos.y) < 2.4;
+      gap = dist;
 
       if (x.mode === "bright" && dist < c.fearsBright && state !== "retreat") {
         dazzled += dt;
@@ -85,6 +87,7 @@ export function createStapler(c, { world, nav, audio, items }) {
     draw(dt) {
       open = THREE.MathUtils.damp(open, wantOpen, wantOpen > open ? 16 : 38, dt);
       jaw.rotation.x = -0.13 - open * 1.05;
+      if (lick) lick.scale.z = THREE.MathUtils.clamp((gap - 1.1) / reach, 0.25, 1); // the tongue stops at the duck, never through it
       inside.forEach((o) => (o.visible = open > 0.06));
     },
   };

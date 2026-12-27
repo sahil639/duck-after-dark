@@ -1,7 +1,8 @@
 // Choices the player makes. Remembered between visits.
 const KEY = "duck-after-dark", saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } })();
 export const DEFAULT_NAME = "Anonymous Duck";
-export const settings = { name: "", volume: 80, lessGore: false, lessFlash: matchMedia("(prefers-reduced-motion: reduce)").matches, subtitles: false, mouse: 50, ...saved };
+export const settings = { name: "", duck: "night", hat: false, volume: 80, music: 80, sfx: 80, ambience: 80, fewerScares: false, lessGore: false, lessFlash: matchMedia("(prefers-reduced-motion: reduce)").matches, subtitles: false, mouse: 50, quality: "auto", ...saved };
+if (!["night", "bunny", "panda", "capybara"].includes(settings.duck)) settings.duck = "night"; // the original duck is gone
 const listeners = new Map();
 export const onChange = (name, fn) => { listeners.set(name, fn); fn(settings[name]); };
 export function choose(name, value) {

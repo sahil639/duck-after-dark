@@ -2,7 +2,7 @@ import { checkScore, cleanName } from "./rules.js";
 
 const DAY = 86_400_000;
 const json = (body, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
-const TOP = "SELECT id, name, time_ms, batteries, quacks FROM runs WHERE name IS NOT NULL ORDER BY time_ms, saved_at LIMIT 50";
+const TOP = "SELECT id, name, time_ms, batteries, quacks, assist FROM runs WHERE name IS NOT NULL ORDER BY time_ms, saved_at LIMIT 50";
 
 const routes = {
   // The server notes when a run began, so a time can't be shorter than the clock allows.
@@ -26,8 +26,8 @@ const routes = {
     const wrong = checkScore(body, Date.now() - row.started_at);
     if (wrong) return json({ error: "that run does not add up" }, 422);
     // "name IS NULL" again, so two requests at once can't save twice
-    const saved = await env.DB.prepare("UPDATE runs SET name = ?, time_ms = ?, batteries = ?, quacks = ?, saved_at = ? WHERE id = ? AND name IS NULL")
-      .bind(name, body.time, body.batteries, body.quacks, Date.now(), body.id).run();
+    const saved = await env.DB.prepare("UPDATE runs SET name = ?, time_ms = ?, batteries = ?, quacks = ?, assist = ?, saved_at = ? WHERE id = ? AND name IS NULL")
+      .bind(name, body.time, body.batteries, body.quacks, body.assist ? 1 : 0, Date.now(), body.id).run();
     if (!saved.meta.changes) return json({ error: "this run is already saved" }, 409);
     const { ahead } = await env.DB.prepare("SELECT COUNT(*) AS ahead FROM runs WHERE name IS NOT NULL AND time_ms <= ? AND id != ?").bind(body.time, body.id).first();
     return json({ name, rank: ahead + 1 });
@@ -36,7 +36,7 @@ const routes = {
   // Run ids stay private: they are only shown as a place in the list.
   "GET /api/scores": async (_, env) => {
     const { results } = await env.DB.prepare(TOP).all();
-    return json({ scores: results.map(({ name, time_ms, batteries, quacks }) => ({ name, time: time_ms, batteries, quacks })) });
+    return json({ scores: results.map(({ name, time_ms, batteries, quacks, assist }) => ({ name, time: time_ms, batteries, quacks, assist: !!assist })) });
   },
 };
 const LIMITS = { "POST /api/start": "START_LIMIT", "POST /api/score": "SAVE_LIMIT", "GET /api/scores": "READ_LIMIT" };

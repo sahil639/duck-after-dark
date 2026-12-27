@@ -25,6 +25,7 @@ export function createPostits(c, { nav, audio, scene, faces }) {
   };
 
   return {
+    root,
     kind: "postits", pos,
     get state() { return state; },
     get active() { return state === "hunting" || state === "chase"; },
@@ -63,7 +64,7 @@ export function createPostits(c, { nav, audio, scene, faces }) {
         n.vel.lerp(v.multiplyScalar(pace * (0.35 + 0.65 * Math.abs(Math.sin(n.flap)))), 1 - Math.exp(-9 * dt)); // moves in little hops
         n.flap += dt * pace * 1.5;
         n.pos.addScaledVector(n.vel, dt);
-        const floor = dist < 3.2 ? duck.y : nav.heightAt(n.pos.x, n.pos.z); // they can climb up to you
+        const floor = dist < 3.2 ? duck.y : Math.max(nav.heightAt(n.pos.x, n.pos.z), nav.heightAt(n.pos.x + n.vel.x * 0.25, n.pos.z + n.vel.z * 0.25)); // they can climb up to you
         n.pos.y = THREE.MathUtils.damp(n.pos.y, floor, 5, dt);
         n.heading = Math.atan2(duck.x - n.pos.x, duck.z - n.pos.z);
         moving++;

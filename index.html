@@ -11,17 +11,28 @@
 <body>
   <canvas id="game"></canvas>
   <div class="flash"></div>
+  <div class="bite"></div>
 
   <header class="meter hud">
-    <div class="cell-row"><div class="shell"><div class="cells"></div></div><span class="pct"></span></div>
-    <div class="cell-row"><span class="mode"></span><span class="time"></span></div>
+    <img class="face" src="/ui/duck-night.jpg" alt="" width="64" height="64">
+    <div class="stats">
+      <div class="cell-row"><div class="shell"><div class="cells"></div></div><span class="pct"></span></div>
+      <div class="cell-row"><span class="lights"></span><span class="mode"></span></div>
+    </div>
+    <p class="seek" hidden><svg class="arrow" viewBox="0 0 24 24"><path d="M12 21 V4 M5 11 L12 3 L19 11"/></svg><span>nearest battery</span></p>
   </header>
+  <p class="time hud"></p>
   <aside class="hud find">
     <ul class="list"></ul>
     <p class="goal" hidden><svg class="arrow" viewBox="0 0 24 24"><path d="M12 21 V4 M5 11 L12 3 L19 11"/></svg>get back to the lamp</p>
   </aside>
+  <section class="boss hud" aria-label="Boss" hidden><p><b></b><span class="pips"></span></p><canvas></canvas><div class="gaze"><span></span><em></em><i></i></div></section>
+  <div class="sign hud" hidden><div class="ring"></div><p></p><i></i><em></em><small></small></div>
+  <ul class="traps hud" aria-label="Traps" hidden></ul>
   <div class="prompt hud" hidden><kbd>E</kbd> <span></span></div>
+  <div class="skip" hidden><kbd>space</kbd> skip</div>
   <div class="toast" role="status"></div>
+  <h2 class="card" hidden><span></span><small></small></h2>
 
   <ul class="captions" hidden aria-live="off"></ul>
 
@@ -31,8 +42,19 @@
       <label for="who">What should we call you?</label>
       <input id="who" type="text" data-set="name" maxlength="20" placeholder="Anonymous Duck" autocomplete="off" spellcheck="false">
       <button class="go">play</button>
+      <fieldset class="ducks">
+        <legend>Pick your character</legend>
+        <label><input type="radio" name="duck" data-set="duck" value="night"><img src="/ui/duck-night.jpg" alt="" width="84" height="84"><span>duck</span></label>
+        <label><input type="radio" name="duck" data-set="duck" value="bunny"><img src="/ui/duck-bunny.jpg" alt="" width="84" height="84"><span>bunny</span></label>
+        <label><input type="radio" name="duck" data-set="duck" value="panda"><img src="/ui/duck-panda.jpg" alt="" width="84" height="84"><span>panda</span></label>
+        <label><input type="radio" name="duck" data-set="duck" value="capybara"><img src="/ui/duck-capybara.jpg" alt="" width="84" height="84"><span>capybara</span></label>
+      </fieldset>
+      <div class="perks" hidden>
+        <label class="wear"><input type="checkbox" data-set="hat"> wear the Hatchling Skull</label>
+        <p class="heart">You have the Ember Heart. It wakes up in the next level.</p>
+      </div>
     </form>
-    <nav><button data-do="settings">settings</button><button data-do="board">leaderboard</button><a href="https://sahildesign.xyz">back to sahildesign.xyz</a></nav>
+    <nav><button data-do="controls">controls</button><button data-do="settings">settings</button><button data-do="board">leaderboard</button><a href="https://sahildesign.xyz">back to sahildesign.xyz</a></nav>
   </section>
 
   <section class="note" hidden>
@@ -44,11 +66,12 @@
 
   <section class="pause menu" hidden>
     <h2>Paused</h2>
-    <nav><button data-do="resume">resume <kbd>Esc</kbd></button><button data-do="restart">restart</button><button data-do="settings">settings</button><a href="https://sahildesign.xyz">exit to portfolio</a></nav>
+    <nav><button data-do="resume">resume <kbd>Esc</kbd></button><button data-do="restart">restart</button><button data-do="controls">controls</button><button data-do="settings">settings</button><a href="https://sahildesign.xyz">exit to portfolio</a></nav>
   </section>
 
   <section class="end" hidden>
-    <h1></h1><p class="line"></p><dl></dl>
+    <h1></h1><p class="line"></p><dl></dl><ul class="gifts"></ul>
+    <label class="assist" hidden><input type="checkbox"> assist: it moves slower and hits softer</label>
     <form class="save">
       <input type="text" data-set="name" maxlength="20" placeholder="Anonymous Duck" aria-label="Your name" autocomplete="off" spellcheck="false">
       <button>save my time</button>
@@ -61,10 +84,38 @@
     <h2>Settings</h2>
     <div class="rows">
       <label>volume <input type="range" min="0" max="100" data-set="volume"></label>
+      <label>music <input type="range" min="0" max="100" data-set="music"></label>
+      <label>sound effects <input type="range" min="0" max="100" data-set="sfx"></label>
+      <label>ambience <input type="range" min="0" max="100" data-set="ambience"></label>
       <label>mouse sensitivity <input type="range" min="5" max="100" data-set="mouse"></label>
+      <label>picture quality <select data-set="quality"><option value="auto">auto</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option><option value="ultra">ultra</option></select></label>
       <label>less gore <input type="checkbox" data-set="lessGore"></label>
       <label>less flashing <input type="checkbox" data-set="lessFlash"></label>
+      <label>fewer jumpscares <input type="checkbox" data-set="fewerScares"></label>
       <label>subtitles <input type="checkbox" data-set="subtitles"></label>
+    </div>
+    <nav><button data-do="back">back <kbd>Esc</kbd></button></nav>
+  </section>
+
+  <section class="controls menu panel" role="dialog" aria-label="Controls" hidden>
+    <h2>Controls</h2>
+    <div class="columns">
+      <dl>
+        <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>walk</dd></div>
+        <div><dt><kbd>Shift</kbd></dt><dd>sprint</dd></div>
+        <div><dt><kbd>Space</kbd></dt><dd>hop, again to flap</dd></div>
+        <div><dt><kbd>E</kbd></dt><dd>pick up, use</dd></div>
+        <div><dt><kbd>Q</kbd></dt><dd>quack</dd></div>
+        <div><dt><kbd>Drag</kbd></dt><dd>look around</dd></div>
+      </dl>
+      <dl>
+        <div><dt><kbd>1</kbd></dt><dd>light off</dd></div>
+        <div><dt><kbd>2</kbd></dt><dd>normal light</dd></div>
+        <div><dt><kbd>3</kbd></dt><dd>bright light</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>pause</dd></div>
+        <div><dt><kbd>M</kbd></dt><dd>mute</dd></div>
+        <div class="dev"><dt><kbd>F10</kbd><kbd>F11</kbd></dt><dd>test: boss 1, 2</dd></div>
+      </dl>
     </div>
     <nav><button data-do="back">back <kbd>Esc</kbd></button></nav>
   </section>
@@ -80,11 +131,6 @@
 
   <div class="loading"><p>waking the desk...</p><a href="https://sahildesign.xyz" hidden>back to sahildesign.xyz</a></div>
 
-  <footer class="keys hud">
-    <span><kbd>WASD</kbd> waddle</span><span><kbd>Shift</kbd> sprint</span><span><kbd>Space</kbd> hop, again to flap</span><span><kbd>E</kbd> pick up</span><span><kbd>Q</kbd> quack</span>
-    <span><kbd>1</kbd> off</span><span><kbd>2</kbd> normal</span><span><kbd>3</kbd> bright</span><span><kbd>Drag</kbd> look around</span><span><kbd>Esc</kbd> pause</span><span><kbd>M</kbd> mute</span>
-    <span class="dev"><kbd>L</kbd> work lights</span><span class="dev"><kbd>T</kbd> sliders</span>
-  </footer>
   <script type="module" src="/src/boot.js"></script>
 </body>
 </html>

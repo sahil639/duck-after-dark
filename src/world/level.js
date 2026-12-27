@@ -4,18 +4,24 @@ import { model } from "../core/slots.js";
 import { bake, box, mat, place, sheet } from "./kit.js";
 import { shapes } from "./shapes.js";
 import { build } from "./props.js";
+import { STEP } from "./keyboard.js";
 import * as art from "./art.js";
+import { stainable } from "./stains.js";
+import { marks } from "../render/surface.js";
 
 const TALL = 3; // props taller than this turn see-through when they hide the duck
+const LYING = ["tumbler", "stylus"]; // these are long, not tall
 
 export function buildLevel(level, physics, extras) {
-  const root = new THREE.Group(), props = [], tallByCollider = new Map();
+  const root = new THREE.Group(), props = [], cables = [], tallByCollider = new Map();
   const [w, d] = level.desk;
-  const grain = art.wood();
-  const top = place(sheet(w - 0.5, d - 0.5, mat("#ffffff", 0.52, { map: grain, bumpMap: grain, bumpScale: 1.2 })), 0, 0.004, 0);
+  marks.value = art.deskMarks();
+  const top = place(sheet(w - 0.5, d - 0.5, mat("#ffffff", 0.52, { kind: "desk" })), 0, 0.004, 0);
   const secret = new THREE.MeshStandardMaterial({ color: "#ffe9c9", map: art.clues(), transparent: true, opacity: 0, depthWrite: false, roughness: 1 });
   const clue = place(sheet(w, d, secret), 0, 0.012, 0);
-  root.add(place(box(w, 1.5, d, mat("#5b371f", 0.6), 0.4), 0, -0.75, 0), top, clue);
+  const slab = place(box(w, 1.5, d, mat("#b0a8a0", 0.6, { kind: "desk" }), 0.4), 0, -0.75, 0), still = [slab, top]; // still = things that never move, so their moonlight can be baked
+  root.add(slab, top, clue);
+  stainable(slab); stainable(top);
 
   const ground = physics.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   physics.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 0.75, d / 2).setTranslation(0, -0.75, 0).setFriction(0.5).setCollisionGroups(GROUP.prop), ground);
@@ -24,27 +30,33 @@ export function buildLevel(level, physics, extras) {
 
   let pressable = null;
   for (const p of level.props) {
+    const tall = (p.size?.[1] > TALL && !LYING.includes(p.kind)) || p.kind === "lamp";
     const g = new THREE.Group(), yours = model(p.kind, p.size);
     if (yours) g.add(yours, ...build[p.kind](p.size, { ...p, ...extras }).filter((o) => o.userData.keep));
     else bake(g.add(...build[p.kind](p.size, { ...p, ...extras })));
     if (p.at) g.position.set(p.at[0], p.y ?? 0, p.at[1]);
     g.rotation.y = THREE.MathUtils.degToRad(p.turn ?? 0);
+    g.userData.stays = !!p.stays;
     root.add(g);
+    if (!tall && p.kind !== "plant") stainable(g);
+    if (p.kind === "cable" || !shapes[p.kind]) cables.push(g); // things without a body are hidden by hand in the last scene
+    if (!p.weight) still.push(g);
     const keys = g.children.find((c) => c.userData.pressable);
-    if (keys) pressable = { group: g, keys, sink: new Float32Array(keys.count) };
+    if (keys) pressable = { group: g, keys, list: keys.userData.pressable, sink: new Float32Array(keys.count), down: new Uint8Array(keys.count) };
 
     const colliders = shapes[p.kind]?.(p.size);
     if (!colliders) continue;
     const desc = p.weight ? RAPIER.RigidBodyDesc.dynamic().setLinearDamping(0.6).setAngularDamping(1.2) : RAPIER.RigidBodyDesc.fixed();
     const body = physics.createRigidBody(desc.setTranslation(...g.position).setRotation(g.quaternion));
-    const prop = { kind: p.kind, group: g, body, home: { pos: g.position.clone(), rot: g.quaternion.clone() }, from: { pos: g.position.clone(), rot: g.quaternion.clone() }, moves: !!p.weight, fade: 1, mats: null };
+    const prop = { kind: p.kind, stays: !!p.stays, group: g, body, home: { pos: g.position.clone(), rot: g.quaternion.clone() }, from: { pos: g.position.clone(), rot: g.quaternion.clone() }, moves: !!p.weight, fade: 1, mats: null };
     for (const c of colliders) {
       c.setFriction(0.5).setRestitution(0.12).setCollisionGroups(GROUP.prop);
       if (p.weight) c.setMass(p.weight / colliders.length);
       const made = physics.createCollider(c, body);
-      if (p.size[1] > TALL || p.kind === "lamp") tallByCollider.set(made.handle, prop);
+      if (tall) tallByCollider.set(made.handle, prop);
     }
-    if (p.size[1] > TALL || p.kind === "lamp") {
+    if (tall || p.kind === "plant") {
+      if (p.kind === "plant") prop.crown = { r: 3.2, from: 2.5, to: 9 }; // leaves have no body, so check them by hand
       prop.mats = new Map();
       g.traverse((o) => {
         if (!o.isMesh || o.material.isMeshBasicMaterial) return;
@@ -58,14 +70,14 @@ export function buildLevel(level, physics, extras) {
     }
     props.push(prop);
   }
-  root.traverse((o) => { if (o.isMesh && !o.material.isMeshBasicMaterial) o.castShadow = o.receiveShadow = true; });
+  root.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) o.castShadow = o.receiveShadow = true; });
   props.filter((p) => p.kind === "scrap").forEach((p) => p.group.traverse((o) => { o.receiveShadow = false; }));
   top.castShadow = clue.castShadow = false;
 
   const local = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3();
 
   return {
-    root, props,
+    root, props, cables, still,
     find: (kind) => props.find((p) => p.kind === kind),
     showClues(k) { secret.opacity = k * 0.6; clue.visible = k > 0.01; },
     // Finds what is under a spot, so a battery rides along if that thing gets pushed.
@@ -88,18 +100,18 @@ export function buildLevel(level, physics, extras) {
         if (p.group.position.y < -40 && p.body.isEnabled()) { p.body.setEnabled(false); p.group.visible = false; }
       }
     },
-    // Keys sink under the duck's feet.
-    pressKeys(duckPos, dt) {
+    // Keys sink under each foot. feet: places in the world, or none while it is in the air. onKey(place, pressed) is for the click.
+    pressKeys(feet, dt, onKey) {
       if (!pressable) return;
-      const { group, keys, sink } = pressable;
-      group.worldToLocal(local.copy(duckPos));
-      const onTop = local.y > 0.9 && local.y < 1.5;
+      const { group, keys, list, sink, down } = pressable, spots = [];
+      for (const f of feet) { group.worldToLocal(local.copy(f)); if (local.y > 0.35 && local.y < 0.85) spots.push([local.x, local.z]); }
       let changed = false;
       for (let i = 0; i < keys.count; i++) {
+        const { at: [x, z], w, d } = list[i], near = spots.some(([a, b]) => Math.abs(a - x) < w * STEP / 2 + 0.04 && Math.abs(b - z) < d * STEP / 2 + 0.06);
+        if (near !== !!down[i]) { down[i] = near ? 1 : 0; onKey?.(group.localToWorld(local.set(x, 0.5, z)), near); }
+        const next = THREE.MathUtils.damp(sink[i], near ? 0.085 : 0, near ? 38 : 16, dt);
+        if (Math.abs(next - sink[i]) < 1e-5) continue;
         keys.getMatrixAt(i, m4);
-        const near = onTop && Math.hypot(m4.elements[12] - local.x, m4.elements[14] - local.z) < 0.85;
-        const next = THREE.MathUtils.damp(sink[i], near ? 0.24 : 0, near ? 30 : 12, dt);
-        if (Math.abs(next - sink[i]) < 1e-4) continue;
         m4.elements[13] += sink[i] - next;
         sink[i] = next;
         keys.setMatrixAt(i, m4);
@@ -117,6 +129,10 @@ export function buildLevel(level, physics, extras) {
       });
       for (const p of props) {
         if (!p.mats) continue;
+        if (p.crown) for (let k = 0; k <= 1; k += 0.05) {
+          const y = target.y + (eye.y - target.y) * k;
+          if (y > p.crown.from && y < p.crown.to && Math.hypot(target.x + (eye.x - target.x) * k - p.group.position.x, target.z + (eye.z - target.z) * k - p.group.position.z) < p.crown.r) blocking.add(p);
+        }
         p.fade = THREE.MathUtils.damp(p.fade, blocking.has(p) ? 0 : 1, 9, dt);
         for (const m of p.mats.values()) m.opacity = p.fade > 0.995 ? 1 : p.fade;
       }
@@ -137,6 +153,8 @@ export function buildLevel(level, physics, extras) {
         p.body.setRotation(p.home.rot, true);
         p.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
         p.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        // The picture has to move back too, or things to find get attached to where it was last time.
+        for (const o of [p.group, null]) { (o?.position ?? p.from.pos).copy(p.home.pos); (o?.quaternion ?? p.from.rot).copy(p.home.rot); }
       }
     },
   };

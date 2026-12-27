@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { mat, led, place, turn, box, ball, donut, tube, paint, dice, bake } from "../world/kit.js";
 
-const rubber = mat("#4a4450", 0.42), grey = mat("#d9d2c4", 0.5), orange = mat("#d9601c", 0.45), steel = mat("#c4c0b6", 0.28, { metalness: 0.75 });
-const flesh = mat("#8f1f1c", 0.25), gum = mat("#5b1214", 0.3), tooth = mat("#efe3c2", 0.3);
+// Dull rubber with bright metal pins, and things that are still wet
+const rubber = mat("#4a4450", 0.8, { kind: "cord" }), grey = mat("#d9d2c4", 0.65, { kind: "cord" }), orange = mat("#d9601c", 0.65, { kind: "cord" }), steel = mat("#d2cec4", 0.24, { metalness: 0.9, kind: "pins" });
+const flesh = mat("#8f1f1c", 0.4, { kind: "flesh", clearcoat: 1, clearcoatRoughness: 0.12 }), gum = mat("#5b1214", 0.45, { kind: "flesh", clearcoat: 1, clearcoatRoughness: 0.16 }), tooth = mat("#efe3c2", 0.35, { kind: "tooth", clearcoat: 1, clearcoatRoughness: 0.1 });
 export const N = 24; // body segments of the crawler
 const TAU = Math.PI * 2;
 
@@ -112,7 +113,7 @@ export function noteFace(map, i = 0) {
   const g = new THREE.PlaneGeometry(1.9, 1.9, 8, 8).translate(0, 0.95, 0), p = g.attributes.position;
   for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k); p.setZ(k, 0.16 * (y / 1.9) ** 2 * (i % 2 ? 1 : -0.6) + 0.12 * x * x - 0.05 * x * y); }
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, mat("#ffffff", 0.95, { map, side: THREE.DoubleSide, emissive: "#ffcf9a", emissiveMap: map, emissiveIntensity: 0 }));
+  const m = new THREE.Mesh(g, mat("#ffffff", 0.95, { kind: "note", map, side: THREE.DoubleSide, emissive: "#ffcf9a", emissiveMap: map, emissiveIntensity: 0 }));
   m.castShadow = m.receiveShadow = true;
   return m;
 }
@@ -123,9 +124,16 @@ export function mouthParts(w, d, along) {
   const spikes = new THREE.Group(), geo = new THREE.ConeGeometry(0.075, 0.42, 6);
   for (let i = 0; i < 9; i++) for (const s of [-1, 1]) spikes.add(turn(place(new THREE.Mesh(geo, tooth), s * w * 0.34, -0.2, along + d * 0.42 - i * d * 0.075), Math.PI, 0, s * 0.12));
   for (let i = -2; i <= 2; i++) spikes.add(turn(place(new THREE.Mesh(geo, tooth), i * w * 0.16, -0.24, along + d * 0.45), Math.PI));
-  spikes.add(place(box(w * 0.62, 0.1, d * 0.8, gum, 0.05), 0, -0.05, along));
+  // The roof of the mouth: wet folds, like the inside of a dog's mouth
+  const roof = new THREE.PlaneGeometry(w * 0.62, d * 0.8, 20, 90).rotateX(Math.PI / 2), p = roof.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / (w * 0.31), z = p.getZ(i), fold = z * 7 + Math.abs(x) * 2.2 + Math.sin(x * 5 + z) * 0.35;
+    p.setY(i, -0.09 - Math.pow(Math.abs(Math.sin(fold)), 0.6) * 0.07 * (1 - x * x * 0.5) - x * x * 0.06 + Math.exp(-x * x * 60) * 0.06 + Math.sin(z * 19 + x * 13) * 0.006);
+  }
+  roof.computeVertexNormals();
+  spikes.add(place(new THREE.Mesh(roof, gum), 0, 0, along));
   g.add(bake(spikes));
-  for (const s of [-1, 1]) g.add(place(ball(0.23, mat("#f3ecd8", 0.12, { emissive: "#7a6a48", emissiveIntensity: 0.5 }), 18), s * w * 0.25, -0.14, along + d * 0.22), place(ball(0.075, mat("#050505", 0.1), 10), s * w * 0.25, -0.24, along + d * 0.22 + 0.17));
+  for (const s of [-1, 1]) g.add(place(ball(0.23, mat("#f3ecd8", 0.2, { kind: "tooth", clearcoat: 1, clearcoatRoughness: 0.03, emissive: "#7a6a48", emissiveIntensity: 0.5 }), 18), s * w * 0.25, -0.14, along + d * 0.22), place(ball(0.075, mat("#050505", 0.1), 10), s * w * 0.25, -0.24, along + d * 0.22 + 0.17));
   return g;
 }
 export function tongue(w, d) {
