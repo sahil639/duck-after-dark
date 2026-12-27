@@ -50,7 +50,7 @@ export const build = {
     const r = w / 2;
     const cup = lathe([[0, 0.12], [r * 0.8, 0.12], [r * 0.84, 0], [r * 0.95, 0.06], [r, 0.3], [r, h - 0.14], [r - 0.05, h - 0.03], [r - 0.14, h], [r - 0.24, h - 0.05], [r - 0.27, h - 0.2], [r - 0.27, 0.4], [0, 0.4]], M.white);
     const band = place(new THREE.Mesh(new THREE.CylinderGeometry(r + 0.012, r + 0.012, h - 0.75, 48, 1, true), mat("#fff", 0.45, { map: art.mugBand(mugPhoto), ...glazed("ceramic", 0.9, 0.07) })), 0, h / 2 + 0.05, 0);
-    band.rotation.y = mugPhoto ? -0.85 : -0.5; // a picture is turned clear of the handle
+    band.rotation.y = mugPhoto ? -1.22 : -0.5; // a picture is turned clear of the handle
     return [cup, band, place(cyl(r - 0.26, r - 0.26, 0.05, M.coffee), 0, h - 0.27, 0), place(donut(h * 0.27, 0.24, M.white), r + 0.3, h * 0.52, 0)];
   },
 

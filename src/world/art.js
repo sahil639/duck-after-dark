@@ -87,7 +87,7 @@ export const mugBand = (photo) => paint(1536, 512, (c, w, h) => {
   c.fillStyle = "#e6ddc9"; c.fillRect(0, 0, w, h);
   for (const x of [w * 0.25, w * 0.75]) {
     if (photo) {
-      const ph = 420, pw = ph * 0.85; // the band is stretched a little around the mug, this keeps the picture square
+      const ph = 420, pw = ph * 0.85 * (photo.width / photo.height); // the band is stretched a little around the mug, 0.85 keeps the picture's own shape
       c.save();
       c.globalCompositeOperation = "multiply"; // like ink on the glaze
       c.globalAlpha = 0.72; // lower = more faded
