@@ -2,8 +2,11 @@
   "name": "duck-after-dark",
   "compatibility_date": "2026-11-01",
   "main": "worker/index.js",
+  "routes": [{ "pattern": "duck.sahildesign.xyz", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
-  "d1_databases": [{ "binding": "DB", "database_name": "duck-after-dark", "database_id": "local", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "duck-after-dark", "database_id": "81c0c4c4-d645-4a5e-8d6d-c2eadec03474", "migrations_dir": "migrations" }],
   // Per visitor: how many of each request are allowed per minute
   "ratelimits": [
     { "name": "START_LIMIT", "namespace_id": "5181", "simple": { "limit": 20, "period": 60 } },
