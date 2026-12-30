@@ -34,7 +34,7 @@ export function createNav(level, physics, duckBody) {
   const nav = {
     ignore,
     rescan() { cursor = 0; scan(W * H); scan(W * H); },
-    update() { scan(90); },
+    update() { scan(Math.max(90, Math.round(W * H / 30))); },
     heightAt: (x, z) => Math.min(height[at(x, z)], LOW),
     free: (x, z) => Math.abs(x) < w / 2 - 1 && Math.abs(z) < d / 2 - 1 && !blocked[at(x, z)],
     // Steps from every place on the desk to the target.

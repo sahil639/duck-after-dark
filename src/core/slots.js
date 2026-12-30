@@ -19,13 +19,19 @@ export async function rigged(name) {
   const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
   return new GLTFLoader().loadAsync(`/models/${name}.glb`);
 }
-export async function loadModels() {
-  const glbs = files.filter((f) => f.startsWith("models/") && f.endsWith(".glb") && !LATER.includes(f));
+export async function loadModels(parts = []) { // parts = sculpted pieces this level needs
+  const glbs = files.filter((f) => f.startsWith("models/") && f.endsWith(".glb") && !LATER.includes(f) && (!f.includes("/specimen-") || parts.includes(f.slice(16, -4))));
   if (!glbs.length) return;
   const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
   const loader = new GLTFLoader();
   await Promise.all(glbs.map(async (f) => models.set(f.slice(7, -4), (await loader.loadAsync(`/${f}`)).scene)));
 }
+
+// One sculpted piece (art/lab/specimens.py): only its shape
+export const part = (name) => { let g = null; models.get(`specimen-${name}`)?.traverse((o) => { g ??= o.isMesh ? o.geometry : null; }); return g; };
+
+// A model with its bones, as it is in the file. There is only one of each
+export const whole = (name) => models.get(name) ?? null;
 
 // Returns your model, resized to fit and standing on the ground, or null.
 export function model(name, size) {

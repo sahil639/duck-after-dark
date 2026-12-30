@@ -40,12 +40,13 @@ export const POOL = [
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 export function createItems(level, c, world, extras) {
+  const pool = level.pool ? level.pool(POOL) : POOL;
   const root = new THREE.Group(), v = new THREE.Vector3();
   const star = new THREE.SpriteMaterial({ blending: THREE.AdditiveBlending, depthWrite: false, color: "#fff0cc", map: paint(128, 128, (x) => {
     x.translate(64, 64);
     for (let i = 0; i < 4; i++) { x.rotate(Math.PI / 2); const g = x.createLinearGradient(0, 0, 62, 0); g.addColorStop(0, "#fff"); g.addColorStop(1, "transparent"); x.fillStyle = g; x.beginPath(); x.moveTo(0, -5); x.lineTo(62, 0); x.lineTo(0, 5); x.fill(); }
   }) });
-  const all = POOL.map((def) => {
+  const all = pool.map((def) => {
     const group = new THREE.Group(), yours = model(`item-${def.id}`, [1.8, 1.8, 1.8]);
     if (yours) group.add(yours); else bake(group.add(...def.make(extras)));
     group.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
@@ -96,7 +97,7 @@ export function createItems(level, c, world, extras) {
       return best;
     },
     take(item) { item.taken = true; item.fly = 0; item.start = item.outer.position.clone(); flying.push(item); },
-    update(dt, t, duck, light) {
+    update(dt, t, duck, light, shine = 1) {
       for (const i of list) {
         if (i.taken) continue;
         const { group, point } = i.perch;
@@ -109,7 +110,7 @@ export function createItems(level, c, world, extras) {
         const lit = THREE.MathUtils.clamp(1.4 - Math.hypot(v.x - duck.x, v.z - duck.z) / (light * 0.75 + 0.01), 0, 1);
         const beat = Math.max(0, Math.sin(t * 1.7 + i.spin * 3)) ** 14;
         i.glint.position.set(0.2, 1, 0.2);
-        i.glint.scale.setScalar(0.01 + beat * lit * 2.2);
+        i.glint.scale.setScalar(0.01 + beat * lit * 2.2 * shine);
         i.glint.material.rotation = t * 0.6;
       }
       flying = flying.filter((i) => {

@@ -1,95 +1,53 @@
-// Test helper, only loaded by hand in development. Takes the same photos every time, and measures speed.
-import { dice } from "./world/kit.js";
-import { maps } from "./render/skins.js";
-import { marks } from "./render/surface.js";
-
-const tap = (code) => { for (const type of ["keydown", "keyup"]) dispatchEvent(new KeyboardEvent(type, { code })); };
-const SAVE = "http://127.0.0.1:5199/";
-
-export function shots(g, { w = 1920, h = 1080, ratio = 1 } = {}) {
-  g.stop();
-  const real = Math.random;
-  g.renderer.setPixelRatio(ratio);
-  const size = () => { g.camera.aspect = w / h; g.camera.updateProjectionMatrix(); g.composer.setSize(w, h, false); };
-  size();
-  const run = (s) => { for (let i = 0; i < Math.round(s * 60); i++) g.advance(1 / 60); };
-  const paint = () => g.composer.render(1 / 60);
-  const save = async (name) => {
-    paint();
-    const b = await new Promise((r) => g.renderer.domElement.toBlob(r, "image/png"));
-    return (await fetch(SAVE + name, { method: "POST", body: b })).status;
-  };
-  const put = (x, z, y = 0.1) => { g.walker.body.setTranslation({ x, y, z }, true); g.walker.body.setLinvel({ x: 0, y: 0, z: 0 }, true); };
-  const calm = () => { g.monsters.crawler.reset(); g.monsters.postits.reset(); g.monsters.stapler.reset(); };
-  const steady = () => { const l = g.scene.children.find((o) => o.isPointLight && o.castShadow); for (let i = 0; i < 40 && l.intensity < 60; i++) { g.monsters.postits.reset(); g.advance(1 / 60); } }; // not in the middle of a flicker
-  const clear = () => { calm(); for (const b of Object.values(g.monsters)) b.draw(9, 0); }; // as the game does before a death
-  const fresh = (seed = 7) => { Math.random = dice(seed); if (g.run.phase === "title") { g.begin(); tap("Enter"); } g.deathScene.stop(); g.run.to("play"); tap("KeyR"); tap("Digit2"); };
-  const stand = (x, z, s = 1.6) => { put(x, z); for (let i = 0; i < s * 60; i++) { calm(); g.advance(1 / 60); } };
-
-  const scenes = {
-    title: () => { Math.random = dice(3); run(1); },
-    start: () => { fresh(); stand(-3, 9.5); },
-    keys: () => { fresh(); stand(-1, 8.2); },
-    mug: () => { fresh(); stand(-10, 1.2); },
-    metal: () => { fresh(); stand(14.6, -4.2); },
-    bright: () => { fresh(); tap("Digit3"); stand(-6, 0.4); },
-    low: () => { fresh(); g.power.hit(82); stand(-10, 1.2); },
-    postits: () => { fresh(); put(8, 11.5); run(0.5); g.monsters.crawler.reset(); g.monsters.stapler.reset(); g.monsters.postits.call(5, g.me.pos); for (let i = 0; i < 100; i++) { put(8, 11.5); g.advance(1 / 60); } },
-    crawler: () => { fresh(); put(-1, 9.4); run(12.5); g.monsters.postits.reset(); g.power.refill(); for (let i = 0; i < 150; i++) { if (i % 50 === 0) tap("KeyQ"); g.monsters.postits.reset(); g.monsters.stapler.reset(); g.advance(1 / 60); } steady(); },
-    dying: () => { fresh(); clear(); g.run.to("dying"); g.deathScene.start("stapler", { x: 0, y: 0, z: 0 }, 0, true); run(2.1); },
-    dead: () => { fresh(); clear(); g.run.to("dying"); g.deathScene.start("crawler", { x: 0, y: 0, z: 0 }, 0, true); run(3.7); },
-    won: () => { fresh(); run(0.5); for (const i of g.run.list) g.run.found.add(i.id); for (let n = 0; n < 20 && g.run.phase === "play"; n++) { put(17, -4.4); run(0.05); tap("KeyE"); } run(7); },
-  };
-
-  return {
-    names: Object.keys(scenes),
-    async take(prefix, names = Object.keys(scenes)) {
-      const out = {};
-      for (const n of names) { scenes[n](); out[n] = await save(`${prefix}-${n}`); }
-      Math.random = real;
-      return out;
-    },
-    // Draws as fast as it can and waits for the graphics chip each time, so the screen's refresh rate does not hide the real cost.
-    async speed(names = ["start", "bright", "crawler", "won"], frames = 90) {
-      const gl = g.renderer.getContext(), px = new Uint8Array(4), info = g.renderer.info, out = {};
-      info.autoReset = false;
-      for (const n of names) {
-        scenes[n]();
-        const ms = [];
-        for (let i = 0; i < frames + 15; i++) {
-          info.reset();
-          const t = performance.now();
-          g.advance(1 / 60);
-          paint();
-          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-          if (i >= 15) ms.push(performance.now() - t);
-          if (i % 30 === 0) await new Promise((r) => setTimeout(r, 0));
-        }
-        ms.sort((a, b) => a - b);
-        out[n] = { ms: +ms[frames >> 1].toFixed(2), slow: +ms[Math.floor(frames * 0.95)].toFixed(2), fps: Math.round(1000 / ms[frames >> 1]), calls: info.render.calls, tris: info.render.triangles };
-      }
-      info.autoReset = true;
-      Math.random = real;
-      out.textures = info.memory.textures;
-      out.textureMB = Math.round(textureMemory(g) / 1e6);
-      return out;
-    },
-  };
+// Before and after pictures of level 2, always from the same places. Only loaded by hand in development.
+import { at, run } from "./lab.dev.js";
+// name: [where the duck stands (x, z), camera from, looks at, how wide]
+export const VIEWS = {
+  "1-books": [[-13.6, 6.4], [-11.5, 10.5, 12.5], [-19.4, 2.6, -0.6], 40],
+  "1-books-side": [[-12.6, 3], [-8.6, 7, 9], [-19.6, 2.4, 0], 38],
+  "1-books-back": [[-25.6, 3.4], [-30, 11, 9], [-19.6, 3, -1.6], 40],
+  "1-skull": [[-9.5, 3.4], [-2, 10.4, 8.4], [-5.2, 5.6, -3.2], 32],
+  "1-skull-new": [[-14.4, 3.4], [-12.5, 11.6, 7.4], [-19.8, 5.2, -3], 32],
+  "2-head": [[37, -7.6], [40, 7.4, 0.5], [33.8, 3.7, -13.6], 34],
+  "2-head-left": [[29.2, -8.6], [25, 7, -1.5], [33.8, 3.6, -13.6], 34],
+  "2-organs": [[-0.4, -9.4], [2.6, 8.4, -4], [-4.7, 2.4, -14.5], 40],
+  "2-corner": [[28.4, -9.6], [27, 13, 4.5], [29, 2.6, -13], 46],
+  "2-labels": [[-27.8, -2.4], [-25, 5, 4], [-30.8, 2, -5], 40],
+  "3-centrifuge": [[29.4, 15.6], [31.4, 5.6, 19.8], [28.8, 1.4, 10.6], 34],
+  "3-switch": [[33.4, 7.6], [38, 5.6, 10.6], [36.2, 0.3, 5], 36],
+  "3-microscope": [[-22, -9.4], [-21, 7.4, -4.6], [-25.4, 3, -13.6], 36],
+  "3-scale": [[20.4, 14.4], [23.4, 6.6, 18], [22.4, 0.8, 10], 34],
+  "3-stand": [[2.4, -8.6], [12.6, 12, 3.4], [6.6, 4.6, -12.6], 44],
+  "5-thermometer": [[0.4, -3], [4.4, 5.4, -1.6], [2.2, 0.2, -6.4], 34],
+  "5-tripod": [[-7, 11.8], [-5.2, 7.6, 14.4], [-9.8, 2.2, 7.5], 36],
+  "5-retort": [[29.6, 1.4], [27, 8.6, 6.6], [32, 4.2, -2.4], 42],
+  "5-burettes": [[22.8, 17.6], [28.6, 9, 24], [25.4, 4.6, 13.6], 44],
+  "5-holder": [[-17.2, 14.6], [-15.4, 5.4, 17.4], [-19.8, 1, 11.9], 32],
+  "4-tubes": [[7.6, 18.6], [12, 9.4, 24], [9, 3.6, 14.2], 42],
+  "4-tubes-close": [[10.4, 17.8], [13.4, 7.4, 20], [9.2, 4.6, 14.2], 30],
+  "0-all": [[0, 8], [22, 36, 36], [0, 0, 1], 60],
+};
+const cam = (g, [, from, to, fov]) => { const c = g.camera; c.position.set(...from); c.fov = fov; c.aspect = 16 / 9; c.lookAt(...to); c.updateProjectionMatrix(); c.updateMatrixWorld(); };
+export function look(g, name, light = 2.6) { // light = a little extra, so you can see it
+  const v = VIEWS[name] ?? name, hemi = g.scene.children.find((o) => o.isHemisphereLight);
+  g.power.charge = 100; at(g, ...v[0]); run(g, 1.2);
+  for (const p of g.world.props) for (const m of p.mats?.values() ?? []) m.opacity = m.userData.clear ?? 1;
+  for (const p of g.world.props) for (const u of p.clears) u.value = 1;
+  const was = hemi.intensity; hemi.intensity = light; cam(g, v); g.gloss?.render(); cam(g, v);
+  const lens = g.post.lens, on = lens.enabled; lens.enabled = false; // everything sharp
+  for (let i = 0; i < 2; i++) g.post.composer.render(1 / 60);
+  lens.enabled = on; hemi.intensity = was;
+}
+export async function save(g, folder, names, light) { // needs tools/catch.py running
+  g.renderer.setPixelRatio(1); g.post.composer.setSize(1600, 900); const done = [];
+  for (const n of names) {
+    look(g, n, light);
+    const blob = await new Promise((r) => g.renderer.domElement.toBlob(r, "image/jpeg", 0.9));
+    await fetch(`http://127.0.0.1:8799/${folder}${n}.jpg`, { method: "POST", body: blob }); done.push(`${n} ${blob.size >> 10}k`);
+  }
+  return done;
 }
 
-// Adds up every texture the scene uses. An estimate: browsers do not report the real number.
-function textureMemory(g) {
-  let scene = g.world.root;
-  while (scene.parent) scene = scene.parent;
-  const seen = new Map();
-  const add = (t) => {
-    if (!t?.isTexture || seen.has(t)) return;
-    const i = t.image ?? {}, w = i.width ?? 0, h = i.height ?? 0;
-    seen.set(t, t.isCompressedTexture || t.mipmaps?.length ? t.mipmaps.reduce((s, m) => s + (m.data?.byteLength ?? 0), 0) : w * h * (t.type === 1016 ? 8 : 4) * (t.generateMipmaps ? 1.33 : 1));
-  };
-  add(scene.environment);
-  Object.values(maps).forEach((u) => add(u.value));
-  add(marks.value);
-  scene.traverse((o) => { for (const m of [o.material ?? []].flat()) { Object.values(m).forEach(add); Object.values(m.uniforms ?? {}).forEach((u) => add(u?.value)); } });
-  return [...seen.values()].reduce((a, b) => a + b, 0);
+export async function boot(pre = "", names = Object.keys(VIEWS)) { // after a page load: a calm night, then pictures
+  const L = await import("./lab.dev.js"); window.L = L; await new Promise((r) => setTimeout(r, 4000)); const g = window.G = await L.open(); L.calm(g); window.S = await import("./shots.dev.js");
+  return pre ? [await save(g, pre, names.flatMap((n) => Object.keys(VIEWS).filter((k) => k.startsWith(n)))), window.errs] : window.errs;
 }

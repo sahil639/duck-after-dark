@@ -3,7 +3,7 @@ const tap = (code) => { for (const type of ["keydown", "keyup"]) dispatchEvent(n
 export const run = (g, secs, each) => { for (let i = 0; i < secs * 60; i++) { each?.(i / 60); g.advance(1 / 60); } };
 export function begin(g) { // a fresh normal night
   g.stop();
-  if (g.run.phase === "title") { g.begin(); tap("Enter"); } else { if (g.fight.on) tap("F10"); g.run.to("dead"); tap("KeyR"); }
+  if (g.run.phase === "title") { g.begin(); tap("Enter"); } else { if (g.fight?.on) tap("F10"); g.run.to("dead"); tap("KeyR"); }
   run(g, 0.3);
 }
 export function findAll(g) { // walks onto every object and picks it up

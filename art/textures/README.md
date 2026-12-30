@@ -6,3 +6,7 @@ All CC0 (free to use, no credit needed). Downloaded 26 Dec 2026.
 
 Rebuild: `python3 art/textures/pack.py <downloads> <work folder>`, then `node art/textures/encode.mjs <work folder>`. Results go to public/skins.
 The numbers (shine, wear, dust, fingerprints) are in src/config.js under `materials`.
+
+## Drawn, not photographed
+
+`cast`, `ground` and `wear` (the workbench) come from `garage.py`: pure noise, no photos, nothing downloaded.

@@ -20,7 +20,7 @@ const between = ([a, b]) => a + Math.random() * (b - a), wrap = (a) => Math.atan
 export function createFight(boss, c, place, kit) {
   const { scene, physics, audio, me, hud, sense, walker } = kit;
   const marks = createMarks(16), sparks = createSparks(1400), arena = createArena(place, kit), v = new THREE.Vector3();
-  const root = new THREE.Group().add(arena.root, marks.root, sparks.mesh), fire = createHazards(c.hazards, { ...kit, marks, sparks, knock: arena.knock });
+  const root = new THREE.Group().add(arena.root, marks.root, sparks.mesh), fire = createHazards(c.hazards, { ...kit, marks, sparks, knock: arena.knock, seeker: boss.seeker });
   root.add(fire.root);
   root.visible = false;
   scene.add(root);
@@ -63,6 +63,7 @@ export function createFight(boss, c, place, kit) {
     get pace() { return (slowFor > 0 ? c.slowTo : 1) * (f.assist ? c.assist.pace : 1); },
     get far() { return Math.hypot(me.pos.x - f.pos.x, me.pos.z - f.pos.z); },
     get hint() { return f.live ? traps.hint(f) : null; },
+    moves: boss.moves, // short warnings for the sign over its head
     get name() { return f.rules.name ?? boss.name; },
     pickups: null,
 
@@ -181,7 +182,7 @@ export function createFight(boss, c, place, kit) {
       arena.draw(dt, camera.position, me.at, f.pos);
       actor.draw(dt, t);
       f.shot.k = THREE.MathUtils.damp(f.shot.k, f.shot.to, f.shot.ease, dt);
-      actor.top(v).project(camera); hud.boss.draw(dt, t, f, { x: v.x * 0.5 + 0.5, y: 0.5 - v.y * 0.5 });
+      actor.top(v).project(camera); { const head = { x: v.x * 0.5 + 0.5, y: 0.5 - v.y * 0.5 }; v.copy(me.pos).project(camera); head.duck = { x: v.x * 0.5 + 0.5, y: 0.5 - v.y * 0.5 }; hud.boss.draw(dt, t, f, head); }
     },
   };
   const traps = createTraps(place.traps, c.traps, { ...kit, marks, sparks, root: arena.root, blocks: arena.blocks, solid: arena.solid, fades: arena.fades });

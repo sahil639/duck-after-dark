@@ -1,5 +1,6 @@
 // The boss, on screen: its panel in the corner (name, phase, health), the sign over its head (can you blind it? how long is it blind?), and the row of traps.
 import { icon } from "./icons.js";
+import { createPixelEye } from "./pixel-eye.js";
 const COALS = 26, W = 340, H = 34, soft = (x) => Math.min(1, Math.max(0, x)), text = (el, v) => { if (el.textContent !== v) el.textContent = v; }, mark = (el, k, v) => { if (el.dataset[k] !== v) el.dataset[k] = v; };
 
 // What its eyes are doing, in words: [over its head, in the panel]. fight.gaze says which one it is
@@ -12,7 +13,7 @@ const MOVES = { slam: "claw! run aside", bite: "lunge! run sideways", feint: "lu
 export function createBossBar(el, sign, row) {
   const canvas = el.querySelector("canvas"), x = canvas.getContext("2d"), name = el.querySelector("b"), pips = el.querySelector(".pips"), eyeWord = el.querySelector(".gaze span"), eyeSecs = el.querySelector(".gaze em"), scale = Math.min(2, devicePixelRatio || 1);
   const word = sign.querySelector("p"), secs = sign.querySelector("em"), move = sign.querySelector("small");
-  el.querySelector(".gaze").prepend(icon("eye")); sign.querySelector(".ring").append(icon("eye"));
+  el.querySelector(".gaze").prepend(icon("eye")); const eye = createPixelEye(); sign.querySelector(".ring").append(eye.el);
   canvas.width = W * scale; canvas.height = H * scale;
   const coals = Array.from({ length: COALS }, (_, i) => ({ x: 8 + (i + 0.5) * ((W - 16) / COALS), y: H / 2 + (Math.random() - 0.5) * 4, r: 7.4 + Math.random() * 2.4, seed: Math.random() * 99, heat: 1, turn: Math.random() * 6, sides: 5 + Math.floor(Math.random() * 3) }));
   let shown = 0, ash = [], late = 0, tiles = null, px = 0, py = 0, fresh = true;
@@ -20,7 +21,7 @@ export function createBossBar(el, sign, row) {
   const setTiles = (all) => {
     tiles = all.map((t) => {
       const li = document.createElement("li"), i = document.createElement("i"), s = document.createElement("span");
-      s.textContent = t.d.label ?? t.d.name; li.append(i, icon(t.id), s); row.append(li);
+      s.textContent = t.d.label ?? t.d.name; li.append(i, icon(t.d.icon ?? t.id), s); row.append(li);
       return { t, li };
     });
   };
@@ -43,7 +44,8 @@ export function createBossBar(el, sign, row) {
         mark(sign, "eye", g.state); mark(el, "eye", g.state);
         text(word, over); text(secs, left); text(eyeWord, panel); text(eyeSecs, left);
         sign.style.setProperty("--k", k2); el.style.setProperty("--k", k2);
-        text(move, f.state === "tell" ? MOVES[f.attack] ?? "" : "");
+        { const dx = (head.duck.x - px / w) * 3, dy = (head.duck.y - py / h) * 2.4, l = Math.max(1, Math.hypot(dx, dy)); eye.draw(dt, { state: g.state, k: g.k, warn: f.state === "tell" ? Math.max(0.01, f.attackK) : 0, strike: f.state === "strike", look: [dx / l, dy / l] }); }
+        text(move, f.state === "tell" ? (f.moves ?? MOVES)[f.attack] ?? "" : "");
         if (!tiles) setTiles(f.traps.all);
         for (const { t: trap, li } of tiles) {
           const ready = trap.wait <= 0, near = ready && f.traps.inReach(trap, f), now = f.traps.now(trap, f);

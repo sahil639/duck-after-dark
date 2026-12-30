@@ -32,10 +32,12 @@ export function bout(g, { react = 0.35, slip = 0.15, dull = 0, limit = 240, fres
     // A coal is about to land here
     const drop = f.fire.drops.find((d) => d.at && d.t > react && Math.hypot(d.at.x - me.x, d.at.z - me.z) < f.c.hazards.rain.size + 1.2), fan = f.traps.all.find((o) => o.id === "fan"), paper = f.fire.papers.map((p) => p.pos).sort((p, q) => Math.hypot(p.x - me.x, p.z - me.z) - Math.hypot(q.x - me.x, q.z - me.z))[0];
     if (drop && slip < 0.99) { to(me.x * 2 - drop.at.x + 0.01, me.z * 2 - drop.at.z, 1.5); sprint = true; }
-    else if ((f.state === "tell" || f.state === "strike") && ["slam", "bite", "feint", "stomp"].includes(f.attack) && saw > react && dodge && !(f.attack === "feint" && f.state === "tell" && f.attackK > 0.42 && f.attackK < 0.55)) {
+    else if ((f.state === "tell" || f.state === "strike") && ["slam", "bite", "feint", "stomp", "drop", "beam"].includes(f.attack) && saw > react && dodge && !(f.attack === "feint" && f.state === "tell" && f.attackK > 0.42 && f.attackK < 0.55)) {
       if (f.attack === "stomp") { if (far < 11.6) to(me.x * 2 - B.x, me.z * 2 - B.z, 2); to(0, 6, 0.4); }
       else { const a = Math.atan2(me.x - B.x, me.z - B.z), s = side * (Math.hypot(me.x + Math.cos(a) * 6 * side, 0) > 22 || Math.abs(me.z - Math.sin(a) * 6 * side) > 13 ? -1 : 1); go.x = Math.cos(a) * s; go.z = -Math.sin(a) * s; }
       sprint = true;
+    } else if (f.state === "strike" && f.attack === "sweep" && dodge) { // hop when the light is nearly here
+      const c = f.now.attacks && f.c.attacks.sweep, off = wrap(Math.atan2(me.x - B.x, me.z - B.z) - f.heading), v = c.turns / c.strike; if (Math.abs(off) / v < 0.3 && g.me.grounded) tap("Space");
     } else if (f.stunned && idle) { /* stands and stares */ } else if (f.stunned) { // hurt it
       const T = f.traps.all.filter((o) => o.wait <= 0 && f.traps.inReach(o, f)).sort((p, q) => q.c.damage - p.c.damage)[0];
       if (T) {
@@ -80,7 +82,7 @@ export async function hitWith(g, id, boss, duck, shoot) {
   f.pos.set(boss[0], 0, boss[1]); g.walker.place(duck[0], duck[1], 0); run(g, 0.5); g.setMode("bright");
   for (let i = 0; i < 200 && !f.stunned; i++) g.advance(1 / 60);
   run(g, 0.5); if (shoot) await photo(g, `${id}0`); g.setMode("normal");
-  if (id === "stapler") { g.walker.place(t.at.x, t.at.z, 0); g.walker.bounce(9); } else f.traps.fire(t, f);
+  if (t.kind.how === "jump") { g.walker.place(t.at.x, t.at.z, 0); g.walker.bounce(9); } else f.traps.fire(t, f);
   let k = 0;
   for (; k < 120 && !["hurt", "down"].includes(f.state); k++) g.advance(1 / 60);
   run(g, 0.18); if (shoot) await photo(g, `${id}1`); run(g, 0.5); if (shoot) await photo(g, `${id}2`);

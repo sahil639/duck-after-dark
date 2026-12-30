@@ -9,7 +9,8 @@ const TONES = { aces: ToneMappingMode.ACES_FILMIC, agx: ToneMappingMode.AGX, neu
 // Everything after the 3D picture: one pass for the lens, one merged pass for all the rest.
 export function createPost(renderer, scene, camera, look, grade, { lens, air }) {
   const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: quality.now.smooth });
-  const bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, mipmapBlur: true, intensity: look.bloom, luminanceThreshold: look.bloomFrom, luminanceSmoothing: 0.3, radius: 0.72 });
+  const bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, mipmapBlur: true, intensity: look.bloom, luminanceThreshold: look.bloomFrom, luminanceSmoothing: 0.3, radius: 0.72, levels: 7 });
+  { const size = bloom.setSize; bloom.setSize = function (w, h) { size.call(this, Math.ceil(w / 2), Math.ceil(h / 2)); }; } // the glow is soft anyway: half size, one step fewer, same width
   // Only things that make light themselves glow. They write 1 + their strength into the picture's alpha (see surface.js).
   const pick = bloom.luminanceMaterial, line = "mask=smoothstep(threshold,threshold+smoothing,l);";
   if (!pick.fragmentShader.includes(line)) throw new Error("postprocessing changed its luminance shader");

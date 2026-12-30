@@ -12,6 +12,7 @@
   <canvas id="game"></canvas>
   <div class="flash"></div>
   <div class="bite"></div>
+  <div class="pulse" hidden><svg viewBox="0 0 1200 120" preserveAspectRatio="none"><path class="flatline" d="M0 60 H1200"/><path class="blip" pathLength="1" d="M0 60 H430 L452 48 L470 60 H500 L516 74 L546 6 L574 112 L596 60 H640 Q668 36 696 60 H1200"/></svg></div>
 
   <header class="meter hud">
     <img class="face" src="/ui/duck-night.jpg" alt="" width="64" height="64">
@@ -19,6 +20,7 @@
       <div class="cell-row"><div class="shell"><div class="cells"></div></div><span class="pct"></span></div>
       <div class="cell-row"><span class="lights"></span><span class="mode"></span></div>
     </div>
+    <ul class="owned" aria-label="Rewards" hidden></ul>
     <p class="seek" hidden><svg class="arrow" viewBox="0 0 24 24"><path d="M12 21 V4 M5 11 L12 3 L19 11"/></svg><span>nearest battery</span></p>
   </header>
   <p class="time hud"></p>
@@ -33,6 +35,8 @@
   <div class="skip" hidden><kbd>space</kbd> skip</div>
   <div class="toast" role="status"></div>
   <h2 class="card" hidden><span></span><small></small></h2>
+
+  <div class="rank" role="status" hidden><b></b><p></p><small></small></div>
 
   <ul class="captions" hidden aria-live="off"></ul>
 
@@ -49,9 +53,15 @@
         <label><input type="radio" name="duck" data-set="duck" value="panda"><img src="/ui/duck-panda.jpg" alt="" width="84" height="84"><span>panda</span></label>
         <label><input type="radio" name="duck" data-set="duck" value="capybara"><img src="/ui/duck-capybara.jpg" alt="" width="84" height="84"><span>capybara</span></label>
       </fieldset>
+      <fieldset class="ducks levels dev">
+        <legend>Pick your night</legend>
+        <label><input type="radio" name="level" data-set="level" value="1"><span>1. the late shift</span></label>
+        <label><input type="radio" name="level" data-set="level" value="2"><span>2. the lab bench</span></label>
+        <label><input type="radio" name="level" data-set="level" value="3"><span>3. the workbench</span></label>
+      </fieldset>
       <div class="perks" hidden>
         <label class="wear"><input type="checkbox" data-set="hat"> wear the Hatchling Skull</label>
-        <p class="heart">You have the Ember Heart. It wakes up in the next level.</p>
+        <ul class="won-list"></ul>
       </div>
     </form>
     <nav><button data-do="controls">controls</button><button data-do="settings">settings</button><button data-do="board">leaderboard</button><a href="https://sahildesign.xyz">back to sahildesign.xyz</a></nav>
@@ -77,7 +87,13 @@
       <button>save my time</button>
     </form>
     <p class="said" role="status"></p>
-    <nav><button class="again">play again <kbd>R</kbd></button><button data-do="board">leaderboard</button><a href="https://sahildesign.xyz">exit to portfolio</a></nav>
+    <nav><button class="claim" hidden>take your reward</button><button class="again">play again <kbd>R</kbd></button><button data-do="board">leaderboard</button><a href="https://sahildesign.xyz">exit to portfolio</a></nav>
+  </section>
+
+  <section class="prize" aria-label="Your reward" hidden>
+    <div class="told"><p class="lead"></p><div class="name"><span class="badge-icon"></span><h2></h2></div><p class="what"></p><p class="note-line"></p>
+      <nav><button class="take">take it</button></nav>
+      <nav class="after" hidden><button class="onward"></button><button class="replay">play again <kbd>R</kbd></button><button data-do="board">leaderboard</button></nav></div>
   </section>
 
   <section class="settings menu panel" role="dialog" aria-label="Settings" hidden>
@@ -90,8 +106,10 @@
       <label>mouse sensitivity <input type="range" min="5" max="100" data-set="mouse"></label>
       <label>picture quality <select data-set="quality"><option value="auto">auto</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option><option value="ultra">ultra</option></select></label>
       <label>less gore <input type="checkbox" data-set="lessGore"></label>
+      <label>reduce trypophobia <input type="checkbox" data-set="lessHoles"></label>
       <label>less flashing <input type="checkbox" data-set="lessFlash"></label>
       <label>fewer jumpscares <input type="checkbox" data-set="fewerScares"></label>
+      <label>pixel eye over bosses <input type="checkbox" data-set="pixelEyes"></label>
       <label>subtitles <input type="checkbox" data-set="subtitles"></label>
     </div>
     <nav><button data-do="back">back <kbd>Esc</kbd></button></nav>
@@ -115,6 +133,8 @@
         <div><dt><kbd>Esc</kbd></dt><dd>pause</dd></div>
         <div><dt><kbd>M</kbd></dt><dd>mute</dd></div>
         <div class="dev"><dt><kbd>F10</kbd><kbd>F11</kbd></dt><dd>test: boss 1, 2</dd></div>
+        <div class="dev"><dt><kbd>F7</kbd><kbd>F8</kbd></dt><dd>test: syringe, reward</dd></div>
+        <div class="dev"><dt><kbd>F6</kbd></dt><dd>test: top 3 time (start menu)</dd></div>
       </dl>
     </div>
     <nav><button data-do="back">back <kbd>Esc</kbd></button></nav>

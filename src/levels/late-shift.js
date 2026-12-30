@@ -2,7 +2,8 @@
 // at: [x, z] on the desk. size: [width, height, depth]. turn: degrees. y: lift off the desk.
 // weight: how heavy it is to push (the duck is 4). No weight = bolted down.
 export default {
-  name: "The Late Shift", number: 1,
+  name: "The Late Shift", number: 1, ready: true,
+  monsters: ["stapler", "crawler", "postits"],
   desk: [48, 30],
   spawn: { at: [-3, 9.5], turn: 36 },
   props: [

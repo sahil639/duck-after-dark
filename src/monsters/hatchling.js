@@ -201,8 +201,8 @@ uniform float ember, emberTime, fed, burnt, fill;
     root, head, glints, get clips() { return cur?.clips ?? {}; }, get jawShut() { return cur?.jawShut; }, get headUp() { return cur?.headUp; },
     get ready() { return ready; }, get ember() { return ember; }, get here() { return root.visible; }, get face() { return face; }, get height() { return height; },
     // Fetched while you read the title screen, so the game itself starts just as fast as before.
-    async load() {
-      const [usual, burning] = await Promise.all([rigged("hatchling"), rigged("hatchling-burning").catch((e) => { console.warn("The burning body did not load, so the usual one burns", e); return null; })]);
+    async load({ burns = true } = {}) { // the burning body is only needed where it is the boss
+      const [usual, burning] = await Promise.all([rigged("hatchling"), burns && rigged("hatchling-burning").catch((e) => { console.warn("The burning body did not load, so the usual one burns", e); return null; })]);
       const add = ({ scene: model }, name, most) => {
         const box = new THREE.Box3().setFromObject(model), form = { name, model, most, mats: [], maps: {}, size: 0, own: false, eyes: name === "hatchling" ? false : null, playing: null };
         height = c.scale * 2;

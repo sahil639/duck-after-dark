@@ -241,3 +241,5 @@ export function nightDuck() {
     },
   };
 }
+// The bare shapes, for the ones on the workbench that were never finished
+export const nightShapes = () => ({ body: body(), beakTop: beakTop(), beakLow: beakLow(), wing: wing(), heart: heart() });

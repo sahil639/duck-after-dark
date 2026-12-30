@@ -98,6 +98,56 @@ const KINDS = {
       }
     },
   },
+  // Two copper horns on a block with a big red button. Jump on the button
+  zap: {
+    how: "jump",
+    make(t, d) {
+      const [w, h, l] = d.size, body = look(d.colour, "painted", 0.45), metal = look("#a9702f", "brass", 0.35, { metalness: 0.8 }), black = look("#141517", "plastic", 0.5), press = new THREE.Group(), red = look("#b3160e", "plastic", 0.3);
+      press.add(put(cyl(w * 0.24, w * 0.26, 0.5, red), 0, 0, 0)); press.position.set(0, h + 0.2, l * 0.2);
+      const parts = [put(box(w, h, l, body, 0.14), 0, h / 2, 0), put(cyl(w * 0.31, w * 0.31, 0.14, black), 0, h + 0.05, l * 0.2)];
+      for (const s of [-1, 1]) { const horn = put(cyl(0.05, 0.16, 2.6, metal, 14), s * w * 0.26, h + 1.3, -l * 0.3); horn.rotation.z = -s * 0.24; parts.push(horn, put(cyl(0.3, 0.34, 0.4, look("#d8d2c0", "ceramic", 0.25)), s * w * 0.22, h + 0.18, -l * 0.3)); }
+      t.root.add(bake(new THREE.Group().add(...parts)), press);
+      Object.assign(t, { press, w, h, l, down: 0, arc: 0 });
+      const bolt = new THREE.BufferGeometry(); bolt.setAttribute("position", new THREE.BufferAttribute(new Float32Array(14 * 6 * 3 * 4), 3).setUsage(THREE.DynamicDrawUsage));
+      t.bolt = new THREE.Mesh(bolt, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 3.2, 5), side: THREE.DoubleSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); t.bolt.frustumCulled = false; t.bolt.visible = false; t.kit.root.add(t.bolt);
+      t.body = t.kit.solid([RAPIER.ColliderDesc.cuboid(w / 2, h / 2, l / 2).setTranslation(0, h / 2, 0)], t.at.x, t.at.z, t.root.rotation.y);
+    },
+    over(t, p) { const v = t.root.worldToLocal(new THREE.Vector3().copy(p)); return Math.abs(v.x) < t.w / 2 + 0.5 && Math.abs(v.z) < t.l / 2 + 0.5 && v.y > t.h * 0.7; },
+    go(t, f) { t.kit.audio.play("switch", { at: t.at, gain: 2, rate: 0.7 }); t.down = 1; f.kit.walker.bounce(9); },
+    burst(t, f) { t.arc = 0.55; t.to = f.pos; t.kit.audio.play("static", { at: t.at, gain: 3, rate: 1.3 }); t.kit.audio.play("crackle", { at: f.pos, gain: 3 }); t.kit.sparks.burst("ember", { x: f.pos.x, y: 6, z: f.pos.z }, 40, { aim: [0, 6, 0], wide: 14, size: 0.24, life: 0.8, area: 3 }); },
+    draw(t, dt) {
+      t.down = damp(t.down, 0, 3, dt); t.press.position.y = t.h + 0.2 - Math.min(1, t.down * 2) * 0.24;
+      t.arc = Math.max(0, (t.arc ?? 0) - dt); t.bolt.visible = t.arc > 0 && Math.random() < 0.85; if (!t.bolt.visible) return;
+      const p = t.bolt.geometry.attributes.position, from = t.root.localToWorld(new THREE.Vector3(0, t.h + 2.4, -t.l * 0.3)); let n = 0; // four crooked lines of light, new ones every frame
+      for (let b = 0; b < 4; b++) { const a = from.clone(), end = new THREE.Vector3(t.to.x + (Math.random() - 0.5) * 3, 3 + b * 2.6, t.to.z + (Math.random() - 0.5) * 3), w = 0.05 + Math.random() * 0.08; for (let i = 1; i <= 14; i++) { const k = i / 14, q = from.clone().lerp(end, k); if (i < 14) q.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(1.7 * Math.sin(k * 3.1))); for (const v of [[a, -w], [a, w], [q, w], [a, -w], [q, w], [q, -w]]) p.setXYZ(n++, v[0].x + v[1] * 0.6, v[0].y + v[1], v[0].z); a.copy(q); } }
+      p.needsUpdate = true;
+    },
+  },
+  // A gas burner. Press E and it roars at the boss
+  flame: {
+    how: "use",
+    make(t, d) {
+      const brass = look("#8a6a34", "brass", 0.4, { metalness: 0.75 }), iron = look("#2b2a28", "painted", 0.6), pipe = put(cyl(0.42, 0.42, 2.6, brass), 0, 1.7, 0), head = new THREE.Group();
+      t.root.add(bake(new THREE.Group().add(put(cyl(1.35, 1.5, 0.4, iron), 0, 0.2, 0), put(cyl(0.7, 0.9, 0.3, iron), 0, 0.5, 0), pipe, put(donut(0.46, 0.09, brass).rotateX(Math.PI / 2), 0, 1.3, 0), put(cyl(0.16, 0.16, 1.5, brass).rotateZ(Math.PI / 2), 1, 0.9, 0), put(cyl(0.4, 0.4, 0.14, look("#a3261a", "plastic", 0.4)), 0, 0.95, 0.75))));
+      head.position.y = 3; t.root.add(head);
+      const u = { t: { value: 0 }, k: { value: 0 } }, g = new THREE.ConeGeometry(1, 1, 20, 10, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2); // from its tip to +z, 1 long
+      t.jet = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+        vertexShader: "uniform float t, k; varying float d; varying vec3 q; void main() { vec3 p = position; d = p.z; q = p; p.xy *= 1. + .25 * sin(t * 31. - d * 9.) * d; p.xy += vec2(sin(t * 17. - d * 7.), cos(t * 21. - d * 8.)) * .16 * d; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }",
+        fragmentShader: "uniform float t, k; varying float d; varying vec3 q; void main() { float a = atan(q.x, q.y), n = .5 + .5 * sin(a * 3. + t * 22. - d * 14.) * sin(a * 5. - t * 15. + d * 9.); float s = k * smoothstep(1., .45, d + n * .3); vec3 c = mix(vec3(.25, .6, 2.6), vec3(2.6, .85, .12), smoothstep(.05, .4, d)); gl_FragColor = vec4(c * s * (.35 + .65 * n), s * .25); }" }));
+      t.jet.frustumCulled = false; t.jet.renderOrder = 5; head.add(t.jet); Object.assign(t, { head, u, burn: 0, k: 0, h: 3 });
+      t.body = t.kit.solid([RAPIER.ColliderDesc.cylinder(0.2, 1.4).setTranslation(0, 0.2, 0), RAPIER.ColliderDesc.cylinder(1.4, 0.55).setTranslation(0, 1.4, 0)], t.at.x, t.at.z, t.root.rotation.y);
+      t.hum = t.kit.audio.loop("fire", { echo: 0.2 });
+    },
+    burst(t) { t.kit.audio.play("flare", { at: t.at, gain: 3.4 }); },
+    go(t) { t.kit.audio.play("switch", { at: t.at, gain: 1.4 }); t.kit.audio.play("hiss", { at: t.at, gain: 1.6, rate: 1.3 }); t.burn = 1.5; },
+    draw(t, dt, f, now) {
+      t.burn = Math.max(0, (t.burn ?? 0) - dt); t.k = damp(t.k, t.burn > 0 && t.burn < 1.3 ? 1 : 0, t.burn > 0 ? 14 : 6, dt);
+      const dx = f.pos.x - t.at.x, dz = f.pos.z - t.at.z, far = Math.min(t.c.reach + 2, Math.max(4, Math.hypot(dx, dz)));
+      t.head.rotation.y = Math.atan2(dx, dz) - t.root.rotation.y; t.jet.visible = true; t.u.t.value += dt; t.u.k.value = 0.35 + t.k * 1.2; // a small blue flame the rest of the time
+      t.jet.scale.set(lerp(0.3, 1.9, t.k), lerp(0.3, 1.9, t.k), lerp(1.2, far, t.k)); t.jet.rotation.x = lerp(-Math.PI / 2, -0.1, Math.min(1, t.k * 1.4)); t.hum.set(0.1 + t.k * 2, 0.9 + t.k * 0.4, t.at);
+      if (t.k > 0.5 && Math.random() < dt * 50) t.kit.sparks.burst("ember", { x: t.at.x + dx * 0.8, y: 4, z: t.at.z + dz * 0.8 }, 2, { aim: [dx * 0.4, 5, dz * 0.4], wide: 6, size: 0.26, life: 0.8, area: 1 });
+    },
+  },
   // Charging cables. Quack while the boss stands in them and they snap tight
   trip: {
     how: "quack",
@@ -157,8 +207,8 @@ export function createTraps(list, c, kit) {
   const WORDS = { push: ["", "run into the"], jump: ["Space", "jump on the"], use: ["E", "switch on the"], quack: ["Q", "quack to pull the"] };
   const api = {
     all, inReach, fire,
-    now: (t, f) => t.wait <= 0 && f.live && ((inReach(t, f) && f.stunned) || (t.kind.how === "use" && f.fire.smoky)), // the time to use this one. The fan is the answer to smoke
-    reset() { for (const t of all) { t.wait = 0; t.fuse = -1; t.blow = t.pull = 0; t.kind.back?.(t); t.hum?.set(0); } },
+    now: (t, f) => t.wait <= 0 && f.live && ((inReach(t, f) && f.stunned) || (t.d.kind === "wind" && f.fire.smoky)), // the time to use this one. The fan is the answer to smoke
+    reset() { for (const t of all) { t.wait = 0; t.fuse = -1; t.blow = t.pull = t.burn = t.arc = 0; t.kind.back?.(t); t.hum?.set(0); } },
     use(f) { const t = all.find((o) => o.kind.how === "use" && o.wait <= 0 && beside(o, f, o.d.use)); if (t) fire(t, f); },
     quack(f) { for (const t of all) if (t.kind.how === "quack" && t.wait <= 0 && inReach(t, f)) fire(t, f); },
     // What to do now, with its key: the nearest trap that would hurt it, or a switch you stand next to

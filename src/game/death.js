@@ -17,7 +17,7 @@ const WAYS = {
   stapler:   { whole: "pierce", fall: [0, 0], sounds: ["stapler", "crunch"] },
   crawler:   { push: [-1.6, 6.4, 2.6], spin: [3, 9, 3], roll: 1.42, fall: [0.75, 0.66], grip: 0, sounds: ["chop", "crunch"] },
   postits:   { push: [-2.1, 3.6, 3.4], spin: [2, 3, 5], roll: 1.42, fall: [0.8, 0.6], grip: 0, sounds: ["slash", "chop"] },
-  hatchling: { whole: "eat", fall: [0, 0], sounds: ["crunch", "chop"] },
+  hatchling: { whole: "eat", fall: [0, 0], sounds: ["crunch", "chop"] }, // or The Examiner, in the lab: whoever is the big one of this level
 };
 
 // The death scene. The light goes out, something breathes in behind the duck, and then it bites.
@@ -168,7 +168,8 @@ export function createDeath({ scene, duck, audio, faces, hide, beast, lend }) {
     }
   }
   function beastPose(y, z, open, roll = 0, nod = 0) { // most of it is below the desk: only the face matters here
-    beast.root.position.copy(stage.localToWorld(a.set(0, y, z)));
+    const [, oy, oz] = beast.spots?.from ?? [0, 0, 0];
+    beast.root.position.copy(stage.localToWorld(a.set(0, y + oy, z + oz)));
     beast.root.quaternion.setFromAxisAngle(UP, turn).multiply(q.setFromAxisAngle(b.set(0, 0, 1), roll));
     const j = beast.root.getObjectByName("jaw");
     if (j && beast.jawShut) { j.rotation.copy(beast.jawShut); j.rotation.x += open * 0.75; }
@@ -182,7 +183,7 @@ export function createDeath({ scene, duck, audio, faces, hide, beast, lend }) {
   const squeeze = () => lerp(0.23, 0.1, smoothstep(sim, 0.5, 0.56)) + 0.015 * Math.sin(sim * 40) * shake(); // how far open its mouth still is: one bite, then a harder one
   const CHEWS = [0.42, 0.82, 1.2]; // when the Hatchling's teeth meet again
   const chewing = () => CHEWS.reduce((s, at) => s + (sim > at - 0.24 && sim < at ? Math.sin((sim - at + 0.24) / 0.24 * Math.PI) : 0), 0);
-  const mouth = V(0, 5.5, 5.4);
+  const mouth = V(...(beast?.spots?.mouth ?? [0, 5.5, 5.4]));
   function moveWhole(t) {
     const hit = clamp((k - c.build + 0.14) / 0.14, 0, 1);
     act.speed = 0; act.fear = struck ? 0 : 1.5 * smoothstep(k, 0.1, c.build * 0.5);
@@ -232,6 +233,7 @@ export function createDeath({ scene, duck, audio, faces, hide, beast, lend }) {
   }
   const tip = (i, out) => { // in the stage's own space
     if (kind === "stapler") { const side = i % 2 ? 1 : -1, n = i >> 1; jaw.localToWorld(out.set(i < 6 ? side * 0.64 : (i - 7) * 0.3, -0.42, 2.3 + (i < 6 ? 2.2 - n * 0.55 : 2.5))); }
+    else if (beast.tips) { const [o, p] = beast.tips[i % beast.tips.length]; o.localToWorld(out.fromArray(p)); }
     else if (tips.length) { const [, m, v] = tips[i % tips.length]; m.localToWorld(m.getVertexPosition(v, out)); }
     else beast.root.localToWorld(out.set((i - 4) * 0.6, 6.6, 7.4));
     return stage.worldToLocal(out);
@@ -318,6 +320,7 @@ export function createDeath({ scene, duck, audio, faces, hide, beast, lend }) {
     get canSkip() { return active && seen > (struck ? 1 : 0) && k > Math.max(0, c.skipAfter - c.gutter) && k - c.build < black; },
     skip() { k = c.build + black; if (!struck) { struck = true; } },
     start(who, at, camTurn, withGore) {
+      if (who === "examiner") who = "hatchling"; // the same scene, with a microscope
       kind = who === "hatchling" && !beast?.ready ? "postits" : who; way = WAYS[kind];
       turn = camTurn; bloody = withGore;
       active = true;
@@ -341,7 +344,7 @@ export function createDeath({ scene, duck, audio, faces, hide, beast, lend }) {
       setPhysics();
       hide(true);
       lend(kind === "hatchling" ? loan : null);
-      if (kind === "hatchling") { beast.show(stage.localToWorld(a.set(0, -3.4, -13)).clone(), base, { glow: 0.12, now: true, clip: "idle" }); if (!tips || tipsOf !== beast.form) findTips(); }
+      if (kind === "hatchling") { beast.show(stage.localToWorld(a.set(0, -3.4, -13)).clone(), base, { glow: 0.12, now: true, clip: "idle", form: 1 }); if (!tips || tipsOf !== beast.form) findTips(); }
     },
     stop() {
       if (!active) return;

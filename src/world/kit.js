@@ -80,6 +80,10 @@ export function bake(group) {
     gone.push(o);
   });
   gone.forEach((o) => o.removeFromParent());
-  for (const [m, geos] of byMat) group.add(new THREE.Mesh(mergeGeometries(geos), m));
+  for (const [m, geos] of byMat) { const one = new THREE.Mesh(mergeGeometries(geos), m); one.renderOrder = m.userData.order ?? 0; group.add(one); }
   return group;
 }
+// A detailed thing that throws the shadow of a simple egg. size = half sizes. Saves a lot of work in every shadow
+const ghost = new THREE.MeshStandardMaterial({ colorWrite: false, depthWrite: false });
+export const noShadow = (o) => { o.traverse((x) => { x.userData.noShadow = true; }); return o; };
+export const shadowEgg = (x, y, z, [a, b, c]) => { const m = place(new THREE.Mesh(new THREE.SphereGeometry(1, 14, 9), ghost), x, y, z); m.scale.set(a, b, c); m.userData.keep = true; m.renderOrder = -5; return m; };

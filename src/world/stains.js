@@ -80,7 +80,7 @@ function makeStamps() {
   })]));
 }
 
-export function createStains({ near, always = [] }, [w, d]) {
+export function createStains({ near, always = [], many: more }, [w, d]) {
   const o = config.stains, sheet = canvas(16, 10), c = sheet.getContext("2d"), list = [];
   let map = null, stamps = null, unit = 1;
   const put = (kind, x, z, { old = R() < o.old, size = span(KINDS[kind].size), turn = R() * TAU } = {}) => {
@@ -119,7 +119,7 @@ export function createStains({ near, always = [] }, [w, d]) {
       if (!map) return;
       list.length = 0;
       c.globalCompositeOperation = "source-over"; c.globalAlpha = 1; c.fillStyle = "#000"; c.fillRect(0, 0, sheet.width, sheet.height);
-      const many = Math.round(span(o.many)), names = Object.keys(KINDS);
+      const many = Math.round(span(more ?? o.many)), names = Object.keys(KINDS);
       for (const [kind, x, z, size] of always) put(kind, x + (R() - 0.5), z + (R() - 0.5), { size });
       trail();
       for (let i = 0; i < 2 + R() * 2; i++) put("pool", ...somewhere(), { old: true });

@@ -226,6 +226,7 @@ Object.assign(attacks, {
 
 export default {
   id: "hatchling", name: "THE HATCHLING", make, attacks, rewards: ["ember", "skull"],
+  lost: ["blind it with 3, then use a trap.", ["it hides in smoke. the fan blows it away.", "the first lunge is a lie. dodge the second.", "keep moving when coals fall.", "cables trip it, even in the smoke."]], // hints after you lose, for each phase
   phases: [
     { enter: (f) => { f.actor.burn = 0; f.kit.beast.form = 0; } },
     {

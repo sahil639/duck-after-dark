@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { settings } from "../core/settings.js";
 import { noteFace } from "../monsters/models.js";
 import { mat, ball, tube } from "../world/kit.js";
+import { createEyepiece } from "../ui/eyepiece.js";
 
 const TEXTS = ["i can see your light", "why are you still up", "behind the mug", "nice quack", "it is under the keys", "turn it off"];
 const between = ([a, b]) => a + Math.random() * (b - a), pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -10,13 +11,13 @@ const clamp = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp;
 // The Scare Director. It feels how tense things are, waits for a good moment, makes everything go quiet, and then it scares you.
 // Scares are only for show: they never touch the battery, and while the light is out for a scare the monsters still treat it as on.
 export function createScares(c, { world, audio, hud, nav, scene, faces, clutter, beast, level, cameraAt }) {
-  const root = new THREE.Group(), v = new THREE.Vector3(), w = new THREE.Vector3();
+  const spots = beast.spots, root = new THREE.Group(), v = new THREE.Vector3(), w = new THREE.Vector3(), [halfW, halfD] = level.desk.map((n) => n / 2);
   const glare = new THREE.PointLight("#a9c8ff", 0, 26, 1.3);
   glare.layers.enable(1); // so it also lights what the water shows
   scene.add(root, glare);
-  const screen = world.find("monitor").group.getObjectByName("screen"), notice = world.find("phone").group.getObjectByName("notice");
+  const screen = world.find("monitor")?.group.getObjectByName("screen"), notice = world.find("phone")?.group.getObjectByName("notice"); // not every level has them
   const picture = screen?.material.map, mug = world.find("mug"), phone = world.find("phone");
-  const loose = ["mug", "pencil", "eraser", "mouse", "scrap"].flatMap((k) => world.props.filter((p) => p.kind === k && p.moves));
+  const loose = (level.loose ?? ["mug", "pencil", "eraser", "mouse", "scrap"]).flatMap((k) => world.props.filter((p) => p.kind === k && p.moves));
 
   let bold = 0, tension = 0, since = 0, dark = 0, gap = 0, bigIn = 0, age = 0, whisperIn = 0, creakIn = 0;
   let stage = "wait", left = 0, next = null, last = [], forced = 0, log = [], texts = [];
@@ -49,8 +50,8 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
   let note = null; // the sticky note that is about to turn round
 
   /* ---------- The scares. can = is this a good moment. go = do it. ---------- */
-  const onDesk = (p, edge = 1) => Math.abs(p.x) < 24 - edge && Math.abs(p.z) < 15 - edge;
-  const around = (duck, far) => { const a = Math.random() * 6.28; return new THREE.Vector3(clamp(duck.x + Math.cos(a) * far, -23, 23), 0.5, clamp(duck.z + Math.sin(a) * far, -14, 14)); };
+  const onDesk = (p, edge = 1) => Math.abs(p.x) < halfW - edge && Math.abs(p.z) < halfD - edge;
+  const around = (duck, far) => { const a = Math.random() * 6.28; return new THREE.Vector3(clamp(duck.x + Math.cos(a) * far, 1 - halfW, halfW - 1), 0.5, clamp(duck.z + Math.sin(a) * far, 1 - halfD, halfD - 1)); };
   const farOff = (duck) => loose.filter((p) => { const at = p.body.translation(); return p.body.isEnabled() && at.y > -1 && Math.hypot(at.x - duck.x, at.z - duck.z) > 7; });
   const KINDS = {
     scuttle: { // something runs along the edge of the light
@@ -90,7 +91,7 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
       },
     },
     phone: { // it knows you are here
-      can: () => phone.body.isEnabled(),
+      can: () => !!phone?.body.isEnabled(),
       go() {
         if (!texts.length) texts = [...TEXTS, `hello ${called()}`].sort(() => Math.random() - 0.5);
         phoneFor = 4;
@@ -124,9 +125,9 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
       can: () => beast.ready && hides > 0, // only for players who do hide in the dark
       go(x) {
         const d = ahead(x, 0), at = spot(x.duck.pos, d, 12.4);
-        beast.show(at, x.duck.pos, { sink: 5.6, glow: 0.8, now: true, clip: "lunge", clipFrom: 0.42 });
+        beast.show(at, x.duck.pos, { sink: 5.6, glow: 0.8, now: true, clip: "lunge", clipFrom: 0.42 }); beast.look?.(cameraAt); makeRoom(at, d, 13);
         big = { kind: "face", t: 0, secs: longer(c.faceHold), snap: true };
-        beast.root.updateMatrixWorld(); frame({ height: 2, distance: 12, fov: 44, lift: 0.8, look: 1, at: beast.root.localToWorld(new THREE.Vector3(1.4, 7.4, 5.5)) }, true); // one eye and the teeth, nothing else
+        beast.root.updateMatrixWorld(); frame({ height: 2, distance: 12, fov: 44, lift: 0.8, look: 1, at: beast.root.localToWorld(new THREE.Vector3(...(spots?.face ?? [1.4, 7.4, 5.5]))) }, true); // one eye and the teeth, nothing else
         darkFor = 0; shake = c.slamShake;
       },
     },
@@ -134,7 +135,7 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
       big: true, jump: 0.8,
       can: (x) => beast.ready && !!stand(x, closer(c.loomFar), 25),
       go(x) {
-        beast.show(stand(x, closer(c.loomFar), 25), x.duck.pos, { glow: 0.95, now: true, clip: "tilt" });
+        beast.show(stand(x, closer(c.loomFar), 25), x.duck.pos, { glow: 0.95, now: true, clip: "tilt" }); makeRoom(beast.root.position, ahead(x, 0), 5);
         big = { kind: "looming", t: 0, secs: longer(c.loomTime) };
         frame({ height: 3, distance: 10.5, fov: 56, lift: 4.6, look: 0 }, true);
         audio.play("stomp", { at: beast.root.position, gain: 6, echo: 0.6 }); audio.play("creak", { at: beast.head, gain: 4, rate: 0.32, delay: 0.5 });
@@ -150,7 +151,7 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
         at.x += Math.cos(d) * 6.4 * side; at.z -= Math.sin(d) * 6.4 * side;
         w.copy(at).add(v.set(Math.sin(d), 0, Math.cos(d)));
         beast.show(at, w, { glow: 0.4, clip: "idle" });
-        beast.dim(0.4, 1.1);
+        beast.dim(0.4, 1.1); makeRoom(at, ahead(x, 0), 0);
         big = { kind: "behind", t: 0, secs: longer(c.behindTime), from: x.duck.pos.clone(), turn: x.duck.heading };
         frame({ height: 21, distance: 31, fov: 36, lift: 3.4, look: 0, slow: 0.9 });
         audio.play("creak", { at, gain: 3.4, rate: 0.4 });
@@ -158,7 +159,7 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
     },
     monitor: { // the dead screen shows its face
       big: true, jump: 0.9,
-      can: () => beast.ready && !!beast.face,
+      can: () => !!screen && beast.ready && !!beast.face,
       go() {
         screen.material.map = beast.face; screen.material.needsUpdate = true;
         screenFor = longer(c.screenTime);
@@ -184,7 +185,7 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
       can: (x) => beast.ready && !!stand(x, closer(c.watchFar), 30),
       go(x) {
         beast.show(stand(x, closer(c.watchFar), 30), x.duck.pos, { glow: 0.75, clip: "idle" });
-        beast.dim(0.75, 0.9);
+        beast.dim(0.75, 0.9); makeRoom(beast.root.position, ahead(x, 0), 0);
         big = { kind: "watcher", t: 0, secs: longer(c.watchTime), far: Math.hypot(beast.root.position.x - x.duck.pos.x, beast.root.position.z - x.duck.pos.z) };
         frame({ height: 19, distance: 27, fov: 38, lift: 4.4, look: 0, slow: 1 });
       },
@@ -195,10 +196,10 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
     can: (x) => beast.ready && !!stand(x, 13, 25),
     go(x) {
       const at = stand(x, 13, 25);
-      beast.show(at, w.copy(at).sub(ahead(x, 0)), { glow: 1, now: true, clip: "lunge", clipFrom: 0.34 });
+      beast.show(at, w.copy(at).sub(ahead(x, 0)), { glow: 1, now: true, clip: "lunge", clipFrom: 0.34, form: 1 }); beast.look?.(cameraAt); makeRoom(at, ahead(x, 0), 13);
       beast.root.updateMatrixWorld();
       big = { kind: "swallow", t: 0, secs: c.swallowTime };
-      frame({ height: 2, distance: 11.5, fov: 62, lift: 0.8, look: 1, at: beast.root.localToWorld(new THREE.Vector3(0, 6, 3)) }, true);
+      frame({ height: 2, distance: 11.5, fov: 62, lift: 0.8, look: 1, at: beast.root.localToWorld(new THREE.Vector3(...(spots?.swallow ?? [0, 6, 3]))) }, true);
       shake = c.swallowShake;
     },
   };
@@ -207,12 +208,65 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
     can: (x) => beast.ready && !!stand(x, 13, 25),
     go(x) {
       const at = stand(x, 13, 25), mouth = Math.random() < 0.6;
-      beast.show(at, w.copy(at).sub(ahead(x, 0)), { glow: 1, now: true, clip: "lunge", clipFrom: mouth ? 0.42 : 0.36 });
+      beast.show(at, w.copy(at).sub(ahead(x, 0)), { glow: 1, now: true, clip: "lunge", clipFrom: mouth ? 0.42 : 0.36 }); beast.look?.(cameraAt); makeRoom(at, ahead(x, 0), 13);
       beast.root.updateMatrixWorld();
-      big = { kind: "slam", t: 0, secs: c.slamTime, snap: true, from: mouth ? 10 : 9.6 };
-      frame({ height: mouth ? 2 : 3, distance: big.from, fov: 58, lift: 0.8, look: 1, at: beast.root.localToWorld(new THREE.Vector3(mouth ? 0 : 0.8, mouth ? 6.4 : 7.6, 3.4)) }, true);
+      big = { kind: "slam", t: 0, secs: c.slamTime, snap: true, from: beast.gaze ? 3 : mouth ? 10 : 9.6 };
+      frame({ height: mouth ? 2 : 3, distance: big.from, fov: 58, lift: 0.8, look: 1, at: beast.root.localToWorld(new THREE.Vector3(...(spots?.slam[mouth ? 0 : 1] ?? [mouth ? 0 : 0.8, mouth ? 6.4 : 7.6, 3.4]))) }, true);
       darkFor = 0; shake = c.slamShake;
     },
+  };
+  /* ---------- Only in the lab: the microscope on the bench is The Examiner, asleep ---------- */
+  const scope = (() => {
+    const p = world.find("microscope"); let body = null; p?.group.traverse((o) => { body ??= o.userData.body ?? null; });
+    return body && { p, body, at: p.group.localToWorld(new THREE.Vector3()), awake: 0, shut: 1, away: 0, drawn: false, tall: p.tall };
+  })();
+  const eyepiece = beast.kind === "examiner" ? createEyepiece() : null, KIND = { night: "black duck", bunny: "bunny", panda: "panda", capybara: "capybara" };
+  let mode = "off";
+  KINDS.wake = { // you walk past it, and all of its eyes are open
+    can: (x) => !!scope && x.mode !== "off" && scope.p.group.visible && Math.hypot(x.duck.pos.x - scope.at.x, x.duck.pos.z - scope.at.z) < c.wakeNear,
+    go() {
+      scope.awake = c.wakeTime; scope.pop = true; shake = 0.35; scope.look = c.wakeLook; frame({ height: 24, distance: 24, fov: 37, lift: 0.6, look: 0.72, slow: 4, at: v.copy(scope.at).setY(scope.tall * 0.47).clone() });
+      const at = v.copy(scope.at).setY(scope.tall * 0.66).clone();
+      audio.play("clack", { at, gain: 3, rate: 0.6 }); audio.play("shriek-short", { at, gain: 1.6, rate: 0.7 }); scope.body.eyes.forEach((_, i) => audio.play("wet", { at, gain: 2, rate: 1.6 - i * 0.12, delay: i * 0.05 })); audio.play("inhale", { at, gain: 2.4, rate: 0.7, delay: 0.5 });
+    },
+  };
+  KINDS.lens = { // you are the thing under the glass. Then it puts its eye to it
+    big: true,
+    can: (x) => !!eyepiece && beast.ready && x.mode !== "off" && !!stand(x, 13, 25),
+    go(x) {
+      big = { kind: "lens", t: 0, secs: c.lensTime, eye: false, at: stand(x, 13, 25), dir: ahead(x, 0) };
+      eyepiece.show(KIND[settings.duck] ?? "duck", 1 + Math.floor(Math.random() * 40));
+      frame({ height: 86, distance: 30, fov: 19, lift: 0, look: 0 }, true);
+      audio.play("click", { gain: 1.6, rate: 0.5 }); audio.play("creak", { at: x.duck.pos, gain: 1.2, rate: 1.7, delay: 0.7 }); for (const d of [0.4, 1.2, 1.8, 2.2]) if (d < c.lensTime) audio.play("thump", { gain: 0.8, delay: d });
+    },
+  };
+  // On a full bench it would stand inside a jar or a crate. Those things step aside while it is there, in the dark
+  let aside = [];
+  const makeRoom = (at, dir, line) => {
+    if (level.number === 1 || !scope) return;
+    for (const p of world.props) {
+      const g = p.group.position, dx = g.x - at.x, dz = g.z - at.z, on = -(dx * dir.x + dz * dir.z), off = Math.abs(dx * dir.z - dz * dir.x), r = p.radius ?? 2;
+      if (p.group.visible && (Math.hypot(dx, dz) < 4.6 + r || (line && on > 0 && on < line && off < 5 + r))) { p.group.visible = false; aside.push(p); }
+    }
+  };
+  const putBack = () => { for (const p of aside) p.group.visible = true; aside = []; };
+  const peep = () => { // it puts its eye to the glass
+    big.eye = true; big.t = 0; big.secs = c.lensEye; big.snap = true;
+    beast.show(big.at, w.copy(big.at).sub(big.dir), { glow: 0.5, now: true, clip: "idle" }); makeRoom(big.at, big.dir, 14); beast.look(cameraAt); const e = beast.eyes[0]; e.shut = 1; beast.root.updateMatrixWorld(true);
+    frame({ height: 0, distance: 2.7, fov: 42, lift: -0.8, look: 1, at: e.eye.getWorldPosition(new THREE.Vector3()) }, true);
+    eyepiece.eye(); audio.hit({ gain: 1.1, roar: 1 }); hud.bite(); shake = c.slamShake; darkFor = 0;
+  };
+  const watch = (dt, t, duck) => { // it only looks at you when you do not look at it
+    if (scope?.look > 0 && (scope.look -= dt) <= 0 && !big) { shot.to = 0; shot.ease = 2.4; }
+    if (!scope || !scope.p.group.visible) return;
+    const dx = scope.at.x - duck.at.x, dz = scope.at.z - duck.at.z, far = Math.hypot(dx, dz) || 1, facing = (Math.sin(duck.heading) * dx + Math.cos(duck.heading) * dz) / far, bright = mode === "bright" && far < 15;
+    scope.awake = bright ? 0 : Math.max(0, scope.awake - dt);
+    scope.away = facing < -0.1 && far < 30 && !bright ? scope.away + dt : 0;
+    const to = scope.awake > 0 ? 0 : scope.away > 1.2 ? 0.18 : 1; // 1 = shut
+    if (to === 1 && scope.shut > 0.995 && scope.drawn) return;
+    scope.shut = scope.pop ? 0.1 : damp(scope.shut, to, to < scope.shut ? 2.2 : bright ? 14 : 7, dt); scope.pop = false; scope.drawn = true;
+    scope.body.look(dt, t, duck.at, { shut: scope.shut, glow: scope.awake > 0 ? 0.9 : 0.2, keen: scope.awake > 0 ? 1 : 0 });
+    scope.body.lamp.color.setRGB(1, 0.62, 0.3).multiplyScalar(0.015 + (scope.awake > 0 ? 1.1 : 0) * (1 - scope.shut));
   };
   // The more you have found, the closer it stands and the longer it stays
   const closer = ([a, b]) => a + (b - a) * bold, longer = (secs) => secs * (1 + (c.bolder - 1) * bold);
@@ -225,8 +279,8 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
   const shot = { k: 0, height: 43, distance: 25, fov: 28, lift: 0, look: 0, at: null, to: 0, ease: 4 };
   const frame = (s, cut) => { Object.assign(shot, { at: null }, s, { cut: !!cut, to: 1, ease: s.slow ?? 5 }); if (cut) shot.k = 1; };
   const ahead = (x, off) => { const a = x.view + off; return v.set(-Math.sin(a), 0, -Math.cos(a)).clone(); }; // away from the camera
-  const spot = (from, dir, far) => { const p = new THREE.Vector3().copy(from).addScaledVector(dir, far); p.y = Math.abs(p.x) > 21 || Math.abs(p.z) > 12.5 ? -3.5 : 0; return p; }; // past the edge it stands behind the desk
-  const tall = world.props.filter((p) => ["monitor", "lamp", "plant"].includes(p.kind)).map((p) => ({ p: p.group.position, half: p.kind === "monitor" ? 9 : 0 }));
+  const spot = (from, dir, far) => { const p = new THREE.Vector3().copy(from).addScaledVector(dir, far); p.y = Math.abs(p.x) > halfW - 3 || Math.abs(p.z) > halfD - 2.5 ? -3.5 : 0; return p; }; // past the edge it stands behind the desk
+  const tall = world.props.filter((p) => (level.tall ?? ["monitor", "lamp", "plant"]).includes(p.kind)).map((p) => ({ p: p.group.position, half: level.wide?.[p.kind] ?? (p.kind === "monitor" ? 9 : 0) }));
   const stand = (x, far, wide) => { // straight ahead if there is room, or a little to the side
     for (let i = 0; i < 9; i++) {
       const p = spot(x.duck.pos, ahead(x, THREE.MathUtils.degToRad(wide * (i % 2 ? 1 : -1) * Math.ceil(i / 2) / 4)), far);
@@ -236,7 +290,7 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
   };
   const vanish = () => { // always in the blink of the light, except the watcher, whose own glow dies
     if (screen && screen.material.map !== picture) { screen.material.map = picture; screen.material.needsUpdate = true; }
-    beast.hide(); beast.breathe(0); shot.to = 0; shot.ease = 2.4; big = null;
+    putBack(); eyepiece?.hide(); beast.hide(); beast.breathe(0); shot.to = 0; shot.ease = 2.4; big = null;
   };
 
   // A straight run across the screen, just inside the edge of the light.
@@ -256,7 +310,7 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
   const clear = () => {
     if (big || beast.here) vanish();
     beast.breathe(0); shot.to = 0; heard = null;
-    held = 0;
+    held = 0; if (scope) scope.look = 0;
     screenFor = phoneFor = darkFor = shake = rattling = 0; dip = 0; steps = [];
     bug.t = -1; bug.g.visible = false;
     if (note) note.m.visible = false;
@@ -293,18 +347,21 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
 
   // One frame of a Hatchling scare
   const bigDraw = (dt, duck) => {
-    if (beast.here) beast.breathe(["face", "swallow", "slam"].includes(big?.kind) ? 0 : 1);
+    if (beast.here) beast.breathe(["face", "swallow", "slam", "lens"].includes(big?.kind) ? 0 : 1);
     if (!big) return;
     big.t += dt;
     const { kind, t, secs } = big, at = beast.root.position;
-    if (kind === "slam") { // it keeps coming until the light dies
+    if (kind === "lens") {
+      if (!big.eye) { shot.distance = 30 - 7 * clamp(t / secs, 0, 1); if (t > secs) peep(); } // turning the wheel until you are sharp
+      else { shake = c.slamShake * 0.5 * (1 - clamp(t / secs, 0, 1)); if (t > secs) { darkFor = 0.4; held = c.slamRest; vanish(); shot.k = 0; } }
+    } else if (kind === "slam") { // it keeps coming until the light dies
       const k = clamp(t / secs, 0, 1);
       shot.distance = big.from + 1.8 * Math.min(1, k * 1.6); // it lunges as fast as the camera backs away, so you never go through the teeth
-      shake = c.slamShake * (1 - 0.6 * k);
+      if (beast.gaze) shot.at.copy(beast.gaze); shake = c.slamShake * (1 - 0.6 * k);
       if (t > secs) { darkFor = 0.35; held = c.slamRest; vanish(); shot.k = 0; }
     } else if (kind === "swallow") { // the camera goes in
       const k = clamp(t / secs, 0, 1);
-      shot.distance = 11.5 - 5.2 * k * k; shot.height = 2 - 3 * k; shot.at.y += dt * 0.7;
+      shot.distance = 11.5 - (spots ? 7.4 : 5.2) * k * k; shot.height = 2 - 3 * k; shot.at.y += dt * 0.7;
       shake = c.swallowShake * (1 - 0.5 * k);
       if (t > secs) { darkFor = 0.45; held = c.swallowRest; vanish(); shot.k = 0; }
     } else if (kind === "face" && t > secs) { // a moment of it, then black, then it walks away
@@ -335,12 +392,12 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
     get silent() { return stage !== "wait" && !api.ambush; }, // the music waits for this
     shot, faceLamp,
     get big() { return big?.kind; },
-    get spared() { return held > 0 || big?.kind === "swallow" || big?.kind === "slam"; }, // a full-screen scare never costs you battery
-    get holding() { return held > 0 || (!!big && big.kind !== "reflection"); }, // the monsters wait while the camera is not yours
+    get spared() { return held > 0 || big?.kind === "swallow" || big?.kind === "slam" || big?.kind === "lens"; }, // a full-screen scare never costs you battery
+    get holding() { return held > 0 || scope?.look > 0 || (!!big && big.kind !== "reflection"); }, // the monsters wait while the camera is not yours
     get near() { return beast.here ? 1 : heard ? 0.5 : 0; }, // for the music
     get red() { return big?.kind === "looming" ? beast.ember : 0; }, // how much its glow drowns yours
     get snap() { return !!big?.snap; },
-    get focus() { return big?.kind === "face" ? beast.head : big?.kind === "monitor" ? SCREEN : big?.kind === "swallow" || big?.kind === "slam" ? shot.at : null; },
+    get focus() { return big?.kind === "face" ? beast.head : big?.kind === "monitor" ? SCREEN : big?.kind === "swallow" || big?.kind === "slam" || big?.eye ? (big.kind === "slam" && beast.gaze) || shot.at : null; },
     get light() { return dip; }, // how much light a scare takes away, 0 to 1
     takeShake() { const s = shake; shake = 0; return s; },
     reset() { clear(); wait(); gap += c.first; bold = tension = since = dark = age = 0; bigIn = between(c.bigFirst); bigs = hides = 0; rolled = false; bigAge = 99; last = []; log.length = 0; whisperIn = 14; creakIn = 8; },
@@ -357,7 +414,7 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
       return null;
     },
     step(dt, x, { found = 0, danger, charge, low, awake, finale, chased }) {
-      bold = found;
+      bold = found; mode = x.mode;
       age += dt;
       since += dt;
       bigAge += dt;
@@ -401,7 +458,7 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
         wait();
         if (more) start("slam", x, 0.1);
       }
-      if (big && big.kind !== "swallow" && (chased || finale || danger > 0.75)) { darkFor = 0.12; vanish(); } // the full-screen one freezes the monsters, so it may finish
+      if (big && !["swallow", "lens"].includes(big.kind) && (chased || finale || danger > 0.75)) { darkFor = 0.12; vanish(); } // the full-screen ones freeze the monsters, so it may finish
 
       steps = steps.filter((s) => {
         if ((s.in -= dt) > 0) return true;
@@ -428,13 +485,14 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
       const on = screenFor > 0 && (calm || Math.sin(t * 53) + Math.sin(t * 31) > -0.7), ring = phoneFor > 0;
       if (screen) screen.visible = on;
       if (notice) notice.visible = ring;
-      bigDraw(dt, me);
+      bigDraw(dt, me); if (live) watch(dt, t, me);
       beast.update(dt * (api.lent?.pace ?? 1), t);
       shot.k = damp(shot.k, shot.to, shot.ease, dt);
       glare.distance = 26;
       glare.color.set(big ? "#ff5a30" : "#a9c8ff");
       if (big?.kind === "swallow") beast.lit(glare, v.copy(cameraAt).add(w.set(0, -1.6, 0)), 1.5 * (1 - 0.96 * THREE.MathUtils.smoothstep(big.t / big.secs, 0.6, 1)), 16, "#ff6a48"); // your own light, going out as it closes around you
       else if (big?.kind === "slam") beast.lit(glare, v.copy(cameraAt).add(w.set(0, 1.2, 0)), 1.7, 18, "#ffb489"); // hard and bright from the first frame
+      else if (big?.eye) beast.lit(glare, v.copy(cameraAt).add(w.set(0.5, 0.9, 0)), 0.42, 14, "#ffd8a8");
       else if (big?.kind === "face") beast.lit(glare, v.copy(faceLamp).applyMatrix4(beast.root.matrixWorld), 1, 11);
       else if (big?.kind === "reflection") beast.lit(glare, v.set(0, 8, 11).applyMatrix4(beast.root.matrixWorld), 0.9 * beast.ember, 7, "#ff7a3c"); // close to its face, so none of it lands on the desk
       else if (beast.here) beast.lamp(glare);
@@ -443,7 +501,7 @@ export function createScares(c, { world, audio, hud, nav, scene, faces, clutter,
       else glare.intensity = 0;
 
       // The light: nervous while something is coming, gone in a blackout.
-      const nervous = (stage === "build" && !api.ambush) || (big && !["watcher", "face", "swallow", "slam"].includes(big.kind)) ? (calm ? 0.25 : Math.sin(t * 23) + Math.sin(t * 9.1) + Math.sin(t * 5.3) > 1.1 ? c.flicker : 0.12) : 0;
+      const nervous = (stage === "build" && !api.ambush) || (big && !["watcher", "face", "swallow", "slam", "lens"].includes(big.kind)) ? (calm ? 0.25 : Math.sin(t * 23) + Math.sin(t * 9.1) + Math.sin(t * 5.3) > 1.1 ? c.flicker : 0.12) : 0;
       const want = darkFor > 0 ? 1 : nervous;
       dip = calm || !live ? damp(dip, live ? want : 0, 6, dt) : want;
 

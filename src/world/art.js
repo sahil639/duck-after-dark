@@ -145,7 +145,7 @@ export function drawNote(c, s, list, found, img) {
   }
   const r = dice(5);
   list.forEach((o, i) => {
-    const y = s * (0.37 + i * 0.12), x = s * 0.2;
+    const y = s * (0.37 + i * (list.length > 5 ? 0.1 : 0.12)), x = s * 0.2;
     c.save(); c.translate(x, y); c.rotate((r() - 0.5) * 0.05);
     c.font = `${s * 0.115}px ${HAND}`;
     const fit = Math.min(1, (s * 0.72) / c.measureText(o.name).width); // long names shrink to fit

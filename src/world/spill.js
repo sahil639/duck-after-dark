@@ -8,15 +8,15 @@ import { maps } from "../render/skins.js";
 // The water mirrors the duck (a real mirror picture on High and Ultra), ripples when stepped in, and darkens the wood.
 // The glass bends the duck's light into bright lines on the desk.
 const N = 5; // ripples at once
-const LIGHT = `uniform vec3 lampAt, lampColor; uniform float lampFar;
+export const LIGHT = `uniform vec3 lampAt, lampColor; uniform float lampFar;
   float reachOf(float d){ float e = clamp(1. - pow(d / max(lampFar, .01), 4.), 0., 1.); return e * e / (d * d + 1.2); }`;
 export const glassLight = { lampAt: { value: new THREE.Vector3() }, lampColor: { value: new THREE.Color() }, lampFar: { value: 1 }, room: { value: 0 } }; // room = the desk lamp at the end
 
 export const glassLook = () => new THREE.ShaderMaterial({
-  uniforms: { ...glassLight, grime: maps.grime }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  uniforms: { ...glassLight, grime: maps.grime, fade: { value: 1 }, egg0: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
   blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   vertexShader: `varying vec3 vP, vN, vO; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vO = position; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
-  fragmentShader: `${LIGHT} uniform sampler2D grime; uniform float room; varying vec3 vP, vN, vO;
+  fragmentShader: `${LIGHT} uniform sampler2D grime; uniform float room, fade, egg0; varying vec3 vP, vN, vO;
     void main(){
       vec3 V = normalize(cameraPosition - vP), N = normalize(vN); if (dot(N, V) < 0.) N = -N;
       vec3 toLamp = lampAt - vP; float d = length(toLamp); vec3 L = toLamp / d;
@@ -25,8 +25,8 @@ export const glassLook = () => new THREE.ShaderMaterial({
       float shine = pow(max(dot(N, normalize(L + V)), 0.), 260.) * 5. + pow(max(dot(N, normalize(L + V)), 0.), 30.) * .12;
       float through = pow(max(dot(refract(-V, N, .72), L), 0.), 10.) * .5 + rim * .5;     // light bent through the wall
       float smear = texture2D(grime, vO.xy * .16 + vO.z * .1).b * .035;                     // greasy fingers
-      vec3 c = lampColor * fall * (shine * .7 + through * .13 + smear * .7 + egg * (.02 + rim * .5)) + vec3(.016, .024, .034) * rim + vec3(1., .86, .62) * room * (rim * .5 + smear * .6 + .012);
-      gl_FragColor = vec4(min(c, vec3(4.)), clamp(rim * .4 + .04, 0., 1.));
+      vec3 c = lampColor * fall * (shine * .7 * min(1., egg0 * 1.6) + through * .13 + smear * .7 * min(1., egg0 * .8 + .2 * step(.99, egg0)) + egg * egg0 * (.02 + rim * .5)) + vec3(.016, .024, .034) * rim + vec3(1., .86, .62) * room * (rim * .5 + smear * .6 + .012);
+      gl_FragColor = vec4(min(c, vec3(4.)), clamp(rim * .4 + .04, 0., 1.)) * fade;
     }`,
 });
 

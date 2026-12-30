@@ -11,6 +11,8 @@ import { maps, uniformsFor } from "./skins.js";
 const C = THREE.ShaderChunk;
 const swap = (chunk, from, to) => { if (!C[chunk].includes(from)) throw new Error(`three changed its ${chunk} shader`); C[chunk] = C[chunk].replace(from, to); };
 
+// A lamp that is off or too far away adds nothing, so its shine is not worked out (the biggest saving there is: most of the bench is out of reach)
+C.lights_fragment_begin = C.lights_fragment_begin.replaceAll("RE_Direct( directLight,", "if ( directLight.visible ) RE_Direct( directLight,");
 swap("lights_pars_begin", "pow( lightDistance, decayExponent )", "pow( lightDistance * lightDistance + 1.2, decayExponent * 0.5 )");
 
 const helpers = `
@@ -101,7 +103,10 @@ const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
 blank.needsUpdate = true;
 // The map of stains (world/stains.js)
 export const stain = { stainMap: { value: blank }, stainStep: { value: new THREE.Vector2(1, 1) }, stainInk: { value: 0 } };
-const shared = { deskAir: { value: blank }, airPower: { value: 0 }, stainGrain: maps.grime, ...stain };
+export const deskSize = { value: new THREE.Vector2(48, 30) }; // set by the level
+// Dark marble (world/bench.js): its pictures, the stains painted on it and what it mirrors
+export const marble = { marbleColor: { value: blank }, marbleDepth: { value: blank }, benchMarks: { value: blank }, mirrorMap: { value: blank }, mirrorView: { value: new THREE.Matrix4() }, mirrorPower: { value: 0 } };
+const shared = { deskSize, deskAir: { value: blank }, airPower: { value: 0 }, stainGrain: maps.grime, ...stain };
 
 const f = (n) => Number(n).toFixed(4);
 // Bumps, dust and marks all end up as changes to: normal, diffuseColor, roughnessFactor, metalnessFactor
@@ -114,6 +119,9 @@ const PHOTO = `
     vec2 uv = vec2( at[ a1 ], at[ a2 ] ), ux = vec2( dx[ a1 ], dx[ a2 ] ), uy = vec2( dy[ a1 ], dy[ a2 ] );
     vec4 d = textureGrad( skinMap, uv * skinA.x, ux * skinA.x, uy * skinA.x ), g = textureGrad( grimeMap, uv * .13, ux * .13, uy * .13 );
     push[ a1 ] = d.r * 2. - 1.; push[ a2 ] = 1. - d.g * 2.;
+    #ifdef WORN
+      vec4 old = textureGrad( wearMap, uv * skinC.x, ux * skinC.x, uy * skinC.x );
+    #endif
     #if SIDES > 1
       int b = side[ a1 ] > side[ a2 ] ? a1 : a2, b1 = ( b + 1 ) % 3, b2 = ( b + 2 ) % 3;
       float k = side[ a ] > .92 ? 0. : clamp( .5 - ( side[ a ] - side[ b ] ) * 2.5, 0., .5 );
@@ -123,6 +131,9 @@ const PHOTO = `
         vec3 push2 = vec3( 0. );
         push2[ b1 ] = d2.r * 2. - 1.; push2[ b2 ] = 1. - d2.g * 2.;
         push = mix( push, push2, k ); d = mix( d, d2, k ); g = mix( g, g2, k );
+        #ifdef WORN
+          old = mix( old, textureGrad( wearMap, uv * skinC.x, ux * skinC.x, uy * skinC.x ), k );
+        #endif
       }
     #endif
     normal = normalize( normal + vToView * push * skinA.y * faceDirection );
@@ -132,6 +143,35 @@ const PHOTO = `
     worn = smoothstep( .15, .75, vEdge * ( .35 + g.r * 1.1 + d.a * .3 ) ) * skinB.x;
     diffuseColor.rgb = mix( diffuseColor.rgb, wearColor, worn * .5 );
     metalnessFactor = mix( metalnessFactor, wearMetal, worn * step( .01, wearMetal ) );
+    // Rust or tarnish that eats into it in patches, most of all along the edges
+    float eaten = smoothstep( .56, .74, g.r * .7 + d.a * .22 + vEdge * .3 ) * blotch;
+    diffuseColor.rgb = mix( diffuseColor.rgb, blotchColor * ( .55 + d.a * .9 ), eaten ); metalnessFactor *= 1. - eaten * .8; roughnessFactor = mix( roughnessFactor, .92, eaten );
+    #ifdef WORN
+    {
+      // Years of hands and oil: some spots darker and greasy, others faded
+      diffuseColor.rgb *= mix( 1., .5 + old.b * .85, skinC.w );
+      roughnessFactor = clamp( roughnessFactor * ( 1. + ( old.b - .5 ) * .7 * skinC.w ), .05, 1. );
+      // Paint lets go in islands, first along the edges. A dark rim shows how thick it was, and rust creeps out from under it
+      float bare = 1.;
+      if ( skinC.y > 0. ) {
+        float gone = old.r - 1. + skinC.y * smoothstep( .3, .02, old.b ) * 1.6 + vEdge * ( .03 + .5 * smoothstep( .35, .9, g.r * .6 + ( 1. - old.b ) * .5 ) );
+        bare = smoothstep( 0., .018, gone );
+        diffuseColor.rgb = mix( diffuseColor.rgb, blotchColor * 1.4, smoothstep( - .16, 0., gone ) * ( .2 + old.g * .5 ) * skinC.z );
+        diffuseColor.rgb = mix( diffuseColor.rgb, primerColor, smoothstep( - .028, - .008, gone ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, underColor * ( .45 + d.a * .9 ), bare );
+        metalnessFactor = mix( metalnessFactor, .85, bare ); roughnessFactor = mix( roughnessFactor, .42, bare );
+        bareAt = bare;
+      }
+      // Rust: dark and old inside, orange where it is new
+      float rot = smoothstep( 1. - skinC.z, 1.12 - skinC.z, old.g + vEdge * .08 ) * bare;
+      vec3 rusty = mix( blotchColor * ( .5 + d.a ), rustColor, smoothstep( .35, .8, fract( old.g * 3.1 ) * .5 + d.a * .5 ) * .75 );
+      diffuseColor.rgb = mix( diffuseColor.rgb, rusty, rot * .92 ); metalnessFactor *= 1. - rot * .85; roughnessFactor = mix( roughnessFactor, .93, rot );
+      diffuseColor.rgb *= 1. - old.a * pitted * .7;
+      // Grease and sawdust gather where it meets the bench
+      float low = smoothstep( 1.5, 0., vDesk.y + ( old.b - .5 ) * 1.6 ) * skinC.w;
+      diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * .4 + vec3( .008, .005, .003 ), low * .75 ); roughnessFactor = mix( roughnessFactor, .8, low * .5 );
+    }
+    #endif
     // Greasy fingers are smoother on matt things and duller on shiny things
     roughnessFactor = mix( roughnessFactor, .42, g.b * g.b * skinB.z * .75 );
     diffuseColor.rgb *= 1. - g.b * skinB.z * .1;
@@ -161,7 +201,7 @@ const wood = () => { const w = config.materials.desk; return `
       }
     }
     #endif
-    vec4 rel = textureGrad( deskDepth, plank, px, py ), marks = texture2D( deskMarks, vec2( vDesk.x / 48. + .5, .5 - vDesk.z / 30. ) );
+    vec4 rel = textureGrad( deskDepth, plank, px, py ), marks = texture2D( deskMarks, vec2( vDesk.x / deskSize.x + .5, .5 - vDesk.z / deskSize.y ) );
     vec4 g = texture2D( grimeMap, vDesk.xz * .075 ), g2 = texture2D( grimeMap, vDesk.zx * .021 + .3 );
     vec2 push = ( rel.rg * 2. - 1. ) * ${f(w.bump)};
     normal = normalize( normal + mat3( viewMatrix ) * vec3( push.x, 0., -push.y ) );
@@ -176,11 +216,51 @@ const wood = () => { const w = config.materials.desk; return `
     roughnessFactor = mix( roughnessFactor, .95, dust );
   }
 `; };
+const stone = () => { const b = config.bench; return `
+  {
+    vec3 out3 = inverseTransformDirection( nonPerturbedNormal, viewMatrix );
+    vec2 slab = ( vDesk.xz + out3.xz * max( - vDesk.y, 0. ) ) / ${f(b.tile)}, px = dFdx( slab ), py = dFdy( slab ); // carries on over the edges
+    vec4 rel = textureGrad( marbleDepth, slab, px, py ), marks = texture2D( benchMarks, vec2( vDesk.x / deskSize.x + .5, .5 - vDesk.z / deskSize.y ) );
+    vec4 g = texture2D( grimeMap, vDesk.xz * .075 ), g2 = texture2D( grimeMap, vDesk.zx * .023 + .3 );
+    vec2 push = ( rel.rg * 2. - 1. ) * ${f(b.bump)};
+    normal = normalize( normal + mat3( viewMatrix ) * vec3( push.x, 0., - push.y ) );
+    diffuseColor.rgb *= textureGrad( marbleColor, slab, px, py ).rgb * ( .75 + g2.r * .5 );
+    roughnessFactor = mix( ${f(b.rough[0])}, ${f(b.rough[1])}, clamp( rel.a * .8 + ( g2.r - .5 ) * 1.1, 0., 1. ) );
+    // Fingers, dust and old cleaning streaks
+    float dirt = clamp( ${f(b.dirt)} * ( smoothstep( .5, .8, g.r ) * .4 + g.g * .8 + g.b * g.b * .6 + g.a * .3 + smoothstep( .5, .78, g2.r ) * .35 ), 0., 1. );
+    diffuseColor.rgb = mix( diffuseColor.rgb, dustColor * .55, dirt * .28 );
+    roughnessFactor = mix( roughnessFactor, .8, dirt );
+    // Broken edges show raw, dull stone
+    float raw = smoothstep( .97, .8, out3.y ) * step( -.5, vDesk.y ) * smoothstep( .02, .12, min( deskSize.x * .5 - abs( vDesk.x ), deskSize.y * .5 - abs( vDesk.z ) ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .2, .205, .2 ) * ( .6 + g.r * .8 ), raw * .6 );
+    roughnessFactor = mix( roughnessFactor, .9, max( raw, step( vDesk.y, -.5 ) * .5 ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, marks.rgb, marks.a );
+    roughnessFactor = mix( roughnessFactor, .85, min( 1., marks.a * 2.2 ) );
+  }
+`; };
+// What the marble mirrors. The duller the spot, the weaker and blurrier. Fresh blood on it shines too.
+const MIRROR = `
+  #if GLOSS > 0
+  if ( vDesk.y > -.01 && mirrorPower > 0. ) {
+    vec4 seen = mirrorView * vec4( vDesk, 1. );
+    float shine = 1. - smoothstep( .16, .66, roughnessFactor );
+    if ( shine > 0. && seen.w > 0. ) {
+      vec3 bent = inverseTransformDirection( normal, viewMatrix );
+      vec2 uv = seen.xy / seen.w + bent.xz * .04, size = vec2( textureSize( mirrorMap, 0 ) );
+      float blur = 1. + roughnessFactor * 4., turn = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) * 6.283;
+      vec3 sum = vec3( 0. );
+      for ( int i = 0; i < 4; i ++ ) { float a = turn + float( i ) * 1.571; sum += min( textureLod( mirrorMap, uv + vec2( cos( a ), sin( a ) ) * exp2( blur ) * .4 / size, blur ).rgb, vec3( 4. ) ); }
+      float facing = .04 + .96 * pow( 1. - saturate( dot( normal, normalize( vViewPosition ) ) ), 5. );
+      reflectedLight.indirectSpecular += sum * .25 * facing * shine * mirrorPower;
+    }
+  }
+  #endif
+`;
 // Blood. It only shows in the duck's light, or the Hatchling's.
 const STAIN = `
   #if NUM_POINT_LIGHTS > 0
   {
-    vec2 spot = vec2( vStain.x / 48. + .5, .5 - vStain.z / 30. ), sx = dFdx( spot ), sy = dFdy( spot ), gx = dFdx( vStain.xz ), gy = dFdy( vStain.xz );
+    vec2 spot = vec2( vStain.x / deskSize.x + .5, .5 - vStain.z / deskSize.y ), sx = dFdx( spot ), sy = dFdy( spot ), gx = dFdx( vStain.xz ), gy = dFdy( vStain.xz );
     if ( vStain.w > .5 ) {
       vec2 wetDry = textureGrad( stainMap, spot, sx, sy ).rg;
       if ( wetDry.r + wetDry.g > .06 ) {
@@ -238,9 +318,9 @@ const GLOWS = (k) => `#ifdef OPAQUE
 THREE.MeshBasicMaterial.prototype.onBeforeCompile = function (s) { s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${GLOWS("1.")}`); };
 
 export function surface(s) {
-  const kind = this?.userData?.skin, isDesk = kind === "desk", photo = kind && !isDesk, soft = photo && (config.materials.kinds[kind].soft || config.materials.kinds[kind].rimPower);
-  Object.assign(s.uniforms, shared, photo ? uniformsFor(kind) : isDesk ? { deskColor: maps.deskColor, deskDepth: maps.deskDepth, grimeMap: maps.grime, deskMarks: marks, dustColor: { value: new THREE.Color(config.materials.dustColor) } } : {});
-  const { blockers, taps, sides, deep } = quality.now;
+  const kind = this?.userData?.skin, isDesk = kind === "desk", isStone = kind === "marble", isWet = kind === "wet", photo = kind && !isDesk && !isStone && !isWet, soft = photo && (config.materials.kinds[kind].soft || config.materials.kinds[kind].rimPower), isWorn = photo && config.materials.kinds[kind].worn;
+  Object.assign(s.uniforms, shared, photo ? uniformsFor(kind) : isWet ? { mirrorMap: marble.mirrorMap, mirrorView: marble.mirrorView, mirrorPower: marble.mirrorPower } : isStone ? { ...marble, grimeMap: maps.grime, dustColor: { value: new THREE.Color(config.materials.dustColor) } } : isDesk ? { deskColor: maps.deskColor, deskDepth: maps.deskDepth, grimeMap: maps.grime, deskMarks: marks, dustColor: { value: new THREE.Color(config.materials.dustColor) } } : {});
+  const { blockers, taps, sides, deep, gloss } = quality.now;
   s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 home; varying vec4 vStain; varying vec3 vDesk;${photo ? "\nattribute float edge; varying vec3 vSkin, vSkinN; varying float vEdge; flat varying mat3 vToView;" : ""}`).replace("#include <project_vertex>", `#include <project_vertex>
     vec4 onDesk = vec4( transformed, 1. );
     #ifdef USE_INSTANCING
@@ -254,13 +334,15 @@ export function surface(s) {
       vToView = vToView * mat3( instanceMatrix );
     #endif
     vToView /= length( vToView[ 0 ] );` : ""}`);
-  s.fragmentShader = `#define SOFT_TAPS ${taps}\n#define BLOCKER_TAPS ${blockers}\n#define SIDES ${sides}\n#define DEEP ${deep}\n#define LAMP_LIT\n${s.fragmentShader}`
-    .replace("#include <common>", `#include <common>\nfloat lampLit = 1.; varying vec3 vDesk; varying vec4 vStain; uniform sampler2D stainMap, stainGrain; uniform vec2 stainStep; uniform float stainInk; uniform sampler2D deskAir; uniform float airPower;
-      ${photo ? "varying vec3 vSkin, vSkinN; varying float vEdge; flat varying mat3 vToView; uniform sampler2D skinMap; uniform vec4 skinA, skinB; uniform vec3 wearColor, softColor, rimColor; uniform float wearMetal, rimPower;" : ""}
-      ${isDesk ? "uniform sampler2D deskColor, deskDepth, deskMarks;" : ""} ${kind ? "uniform sampler2D grimeMap; uniform vec3 dustColor;" : ""}`)
-    .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${photo ? PHOTO : isDesk ? wood() : ""}`)
+  s.fragmentShader = `${isWorn ? "#define WORN\n" : ""}#define SOFT_TAPS ${taps}\n#define BLOCKER_TAPS ${blockers}\n#define SIDES ${sides}\n#define DEEP ${deep}\n#define GLOSS ${gloss > 0 ? 1 : 0}\n#define LAMP_LIT\n${s.fragmentShader}`
+    .replace("#include <common>", `#include <common>\nfloat lampLit = 1.; varying vec3 vDesk; varying vec4 vStain; uniform sampler2D stainMap, stainGrain; uniform vec2 stainStep; uniform float stainInk; uniform vec2 deskSize; uniform sampler2D deskAir; uniform float airPower;
+      ${photo ? "varying vec3 vSkin, vSkinN; varying float vEdge; flat varying mat3 vToView; uniform sampler2D skinMap; uniform vec4 skinA, skinB; uniform vec3 wearColor, softColor, rimColor, blotchColor; uniform float wearMetal, rimPower, blotch;" : ""}
+      ${isWorn ? "float bareAt = 0.; uniform sampler2D wearMap; uniform vec4 skinC; uniform vec3 underColor, primerColor; uniform float pitted; const vec3 rustColor = vec3( .235, .078, .018 );" : ""}
+      ${isDesk ? "uniform sampler2D deskColor, deskDepth, deskMarks;" : isStone ? "uniform sampler2D marbleColor, marbleDepth, benchMarks, mirrorMap; uniform mat4 mirrorView; uniform float mirrorPower;" : isWet ? "uniform sampler2D mirrorMap; uniform mat4 mirrorView; uniform float mirrorPower;" : ""} ${kind && !isWet ? "uniform sampler2D grimeMap; uniform vec3 dustColor;" : ""}`)
+    .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${photo ? PHOTO : isDesk ? wood() : isStone ? stone() : ""}`)
+    .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>\n${isWorn ? "#ifdef USE_CLEARCOAT\n material.clearcoat *= 1. - bareAt;\n#endif" : ""}`) // no varnish where the paint is gone
     .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${STAIN}`)
-    .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${soft ? SOFT : ""}`)
+    .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${soft ? SOFT : isStone || isWet ? MIRROR : ""}`)
     .replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${GLOWS("clamp( dot( totalEmissiveRadiance, vec3( .4 ) ), 0., 1. )")}`)
     .replace("#include <lights_fragment_begin>", `#include <lights_fragment_begin>
       #ifndef USE_LIGHTMAP
@@ -270,7 +352,7 @@ export function surface(s) {
 }
 export const marks = { value: blank }; // coffee rings and scratches on the desk, painted in world/art.js
 THREE.MeshStandardMaterial.prototype.onBeforeCompile = surface;
-THREE.MeshStandardMaterial.prototype.customProgramCacheKey = function () { const k = this.userData.skin, m = config.materials.kinds[k]; return JSON.stringify(quality.now) + (k === "desk" ? k : m ? `photo${!!(m.soft || m.rimPower)}` : "") + this.onBeforeCompile.toString(); };
+THREE.MeshStandardMaterial.prototype.customProgramCacheKey = function () { const k = this.userData.skin, m = config.materials.kinds[k]; return JSON.stringify(quality.now) + (k === "desk" || k === "marble" || k === "wet" ? k : m ? `photo${!!(m.soft || m.rimPower)}${!!m.worn}` : "") + this.onBeforeCompile.toString(); };
 
 export async function loadAir({ url, scale } = {}) {
   if (!url) return () => {};

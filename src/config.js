@@ -22,6 +22,7 @@ export const config = {
     waddle: 0.17,     // side to side rock
     stepRate: 2.0,    // steps per unit travelled
   },
+  // The doll who comes to help in the final fight. walk/run sizes are in picture pixels, she is 345 tall
   // radius = how far light reaches, power = how strong
   glow: {
     off:    { radius: 1,  power: 0,   body: 0 },
@@ -82,11 +83,19 @@ export const config = {
   nightfall: { secs: 4.8, dies: 1.1, breath: 1.7 }, // all of it, how long the lights take to go out, how loud it breathes
   // After the boss. walk = how fast you walk to the switch, lit = how long you see the desk before the last clip, lamp + room = how bright the desk lamp and the room get
   aftermath: { walk: 0.62, lit: 6.2, lamp: 190, room: 1.7 },
-  // What you win. Saved on this computer, under your name
+  // What you win. Saved on this computer, under your name. They all add up.
+  // level = you get it at the end of that level, from = the first level where it works, icon = a drawing from ui/icons.js, color = its glow on the screen.
+  // What it can do: radius (light, 1.15 = 15% further), drain (battery, 0.88 = 12% slower), speed (1.1 = 10% faster), revive (light in % you come back with), uses (how often per night).
+  // A new one: add a block here, its name to the rewards list of that boss, and a model in game/reward-items.js
   rewards: {
-    ember: { radius: 1.15, drain: 0.88, from: 2 }, // Ember Heart: more light, a slower battery. from = the first level where it works (1 = also here)
+    ember: { level: 1, from: 2, name: "Ember Heart", line: "Your light reaches 15% further, and your battery lasts longer.", icon: "emberHeart", color: "#ff8a3a", radius: 1.15, drain: 0.88 },
+    syringe: { level: 2, from: 2, name: "Adrenaline Syringe", line: "Once per level: when your light dies, it brings you back with 30% light.", icon: "syringe", color: "#ff4a68", revive: 30, uses: 1, safe: 3, secs: 2.9, size: 0.95, glim: 90 }, // safe = seconds nothing can hurt you afterwards, secs = how long the scene is, size = of the syringe, glim = the red light in it
     skull: { night: { size: 0.5, y: 0, z: 0, tilt: -0.12 }, bunny: { size: 0.4, y: 0, z: 0.1, tilt: 0.1 }, panda: { size: 0.44, y: 0, z: 0, tilt: 0 }, capybara: { size: 0.42, y: 0, z: 0, tilt: 0 } }, // the hat, for each character
   },
+  // The reward screen. spin = how fast it turns, high + size = of what you won, light = your own light there, fly = seconds until it is in you, wait = before you can take it
+  // A new top 3 time. dark = seconds before the flare, secs = how long for #1, #2, #3, wait = before you can skip it, light = your light, flare = how much brighter at first, court = extra light on the ones who bow, shake = the camera
+  triumph: { dark: 0.6, secs: [4, 3.4, 3.4], wait: 0.4, light: 58, flare: 3, court: 2.2, shake: 0.85 },
+  prize: { spin: 0.9, high: 4.05, size: 1, light: 62, fly: 0.75, wait: 0.9 },
   // The beheading. Seconds, unless it says otherwise
   death: {
     gutter: 0.55,     // the light stutters out
@@ -108,7 +117,34 @@ export const config = {
   stapler: { bite: 22, notices: 5, warning: 0.75, lunge: 6, fearsBright: 9, runs: 9, rest: 4, moveEvery: 16 },
   crawler: { bite: 24, wakes: 1.1, creep: 3, hunt: 4.8, chase: 7.4, finale: 1.1, givesUp: 5, fed: 9 }, // fed = seconds it ignores you after a bite
   postits: { bite: 9, count: 8, creep: 4.2, rush: 7.2, fearsBright: 13 },
-  // How far each noise travels to the Cord Crawler
+  // Level 2. patience = seconds frozen before a glove starts to drum, drumLoud = how far the Leech hears that, burns = seconds of Bright Mode that chase it off, returns = seconds until it is back
+  gloves: { bite: 12, size: 1.05, creep: 4.6, rush: 7.6, finale: 1.2, reach: 2.3, closeIn: 7, circle: 8, patience: 3, drumEvery: 1.5, drumLoud: 45, fearsBright: 14, burns: 0.9, flees: 11, returns: 7 },
+  // drinks = battery per second while it holds on, hops = how many shake it off, holds = longest it can hold, fed = seconds it leaves you alone after, slows = how fast you still walk
+  leech: { bite: 8, size: 1, creep: 3.4, hunt: 5.4, chase: 8.2, finale: 1.05, reach: 1.9, givesUp: 6, drinks: 7, hops: 3, holds: 4, fed: 10, slows: 0.65 },
+  // The lab's own. They only move for now. sleeps = seconds it lies still
+  gloveHand: { size: 0.85, speed: 6.2, sleeps: [14, 30], stops: [4, 8], curious: 0.45, shy: 3.4, // stops = places it visits, curious = how often it comes to look at you, shy = how near before it runs
+    sees: 15, hunt: 6.6, finale: 1.1, hunts: 16, pounce: 4.8, warns: 0.5, leap: 5.6, grip: 2.1, rests: 1.4, lets: 1.5, // how it hunts: sees = from how far, hunts = seconds before it gives up, warns = seconds you get to step aside, grip = how near it must land, lets = seconds you may stand beside it while it sleeps
+    bite: 6, drinks: 6, hops: 3, holds: 4, slows: 0.6, fed: 11, fears: 8, scared: 3.5, flees: 8.5 },              // what it does to you: bite + drinks per second, hops = to shake it off, fed / scared = seconds it then leaves you alone, fears = how near bright light must be
+  acidJug: { near: 6.5, patience: 2.6, startle: 0.3, speed: 8, hunts: 8, reach: 4.6, bites: 2, gives: 15,     // near + patience = how close and how long before it wakes, startle = how much sooner when you take something or land beside it, reach = when it lunges, gives = how far you must get away
+    bite: 20, warns: 0.45, fears: 9 },                                                       // warns = seconds you get to step aside, fears = how near bright light must be
+  stitchedFrog: { size: 0.85, sleeps: [18, 36], hops: [5, 9], hop: 4.6, high: 1.7, rests: [0.5, 1.6], keeps: 3.4, notice: 6, stare: 3, // keeps = never lands closer to you than this unless it hunts, stare = seconds you can look before it moves
+    bite: 18, leap: 7.5, reach: 2.5, warns: 0.5, leads: 0.35, close: 4.5, forgets: 5, sleepy: 0.6, fed: 12 },                                       // leap = from how far it jumps at you, reach = how near it must land, leads = how far ahead of you it aims, close = where it even hears you walk, forgets = seconds without a sound, sleepy = how well it hears while it lies there
+  // Level 3. sees = from how far it notices you, warns = seconds of red eyes before it strikes, bite = what a hit costs, climbs = higher than this you are safe
+  liveWire: { sees: 13, wakes: 1, speed: 5.5, finale: 1.12, climbs: 2.6, drains: 4.6, steals: 2.4, slows: 0.92,   // drains = from how near it takes your light, steals = how much a second
+    reach: 5.6, warns: 1, locks: 0.42, leap: 6.4, grip: 1.35, bite: 10, rests: 1.5, again: 1.6,                                 // reach = when it strikes, locks = seconds before the strike when it stops aiming, leap = how far, rests = seconds before it moves again, again = seconds until the next strike
+    cord: 46, winds: 1.9, pulls: 0.7, dead: 15 },                                                                 // cord = how long, winds = how much it must be wound up, pulls = seconds of pulling until the plug comes out, dead = seconds it then lies still
+  magnet: { sees: 14, wakes: 0.9, speed: 4.1, finale: 1.25, climbs: 4.6, keeps: 5, reach: 13, warns: 1.1, locks: 0.35, fires: 0.7, again: 4.4, volleys: 3, naps: 12, // keeps = stays this far away, fires = seconds for the whole salvo, volleys / naps = after so many it lies down for so many seconds
+    shot: 15, spread: 0.08, grip: 1.05, bite: 8, pulls: 15, drag: 26, iron: ["benchVise", "benchGrinder", "toolbox"], sticks: 5, stuck: 9, free: 5 }, // iron = what it sticks to, sticks = how near, stuck = for how long, free = seconds before it can stick again
+  tin: { sees: 7, wakes: 0.9, speed: 4.7, finale: 1.2, climbs: 2.4, leash: 17, hunts: 15, wide: 1.5, reach: 4.6, warns: 1, grip: 1.75, bite: 9, rests: 1.4, drinks: 5, hops: 3, holds: 4, slows: 0.5, // leash = how far from its can, hunts = seconds before it goes home
+    fears: 8, dries: 0.7, dry: 9, shut: 26, fed: 8 },                                                             // dries = seconds of bright light, dry / shut = seconds it is gone after that, or after you jump on the lid
+  // The 8-bit eyes over the small monsters of level 3. Off: the pixel eye belongs to the bosses (ui/pixel-eye.js)
+  eyes: { on: false, size: 3.6, small: 0.62, fps: 10, shows: 15, edge: 0.86, glow: 0.35 },                         // small = how big at the edge of the screen, shows = from how far you see them while nothing happens yet
+  hazards: {
+    acid: { drain: 11 },  // battery per second while you stand in it
+    burner: { every: 7, warns: 1.1, burns: 2.2, reach: 3.6, bite: 14, light: 24, power: 260, shows: 13, gives: 30 }, // seconds of calm, warning and flare. shows = how far it lights things up, gives = how far away you are heard when it catches you
+    glass: { speed: 8.5, near: 1.25, loud: 34 }, // it breaks when you run into it faster than this
+  },
+  // How far each noise travels to the Cord Crawler and the Leech
   noise: { quack: 24, sprint: 12, land: 8 },
   quack: { wait: 0.7, reach: 17, power: 200 }, // seconds between quacks, and its flash of light
   hurt: { safe: 1.3, push: 9 },                // seconds you cannot be hit again, and how far you get thrown
@@ -150,6 +186,8 @@ export const config = {
     slamShake: 0.9,       // how hard the camera shakes
     slamRest: 1,          // after it, seconds in which nothing can touch you and your battery waits
     oneTwo: 0.3,          // chance that a quiet scare is followed by the face, right when you relax
+    lensTime: 2.6, lensEye: 0.8, // lab only, the eyepiece: seconds you are looked at, seconds of the eye
+    wakeNear: 13, wakeTime: 5.5, wakeLook: 2.2, // lab only, the microscope on the bench opens its eyes: how near you must be, for how long, and how long the camera shows it
     fewerMost: 2,         // "fewer jumpscares": at most this many Hatchlings per run
     swallowTime: 0.85,    // how long it lasts
     swallowShake: 0.8,    // how hard the camera shakes
@@ -160,6 +198,7 @@ export const config = {
     stepShake: 0.3,       // camera shake of a heavy step
   },
   // The Hatchling. The duck is 1.
+  examiner: { glow: 2.2, eyes: 0.35, light: 210, reach: 30, faceLight: 150, breath: 0.8 }, // The Examiner of level 2. glow = its lamp, eyes = how much its eyes shine by themselves, light + reach = what its lamp does to the desk
   hatchling: {
     scale: 7,             // how many ducks tall
     glow: 1.35,           // how brightly its skin burns
@@ -216,7 +255,43 @@ export const config = {
       assist: { pace: 0.8, damage: 0.7, after: 3 }, // "Assist": how fast it is, how hard it hits, and after how many deaths in a row it is offered
       camera: { height: 26, distance: 33, fov: 37, lift: 4.2, look: 0.3, turnSpeed: 1.5, ease: 2.6, loose: 0.03 }, // look = how far it looks from you (0) to the boss (1)
     },
+    // Level 2: the microscope. The same words as above
+    examiner: {
+      phases: [
+        { health: 4, attacks: { drop: 2.8, beam: 2, stomp: 1.8 }, rest: [1.5, 2.5], tempo: 1, speed: 1 },
+        { health: 4.5, attacks: { drop: 1.8, beam: 1.3, stomp: 1.1, bite: 2.8, sweep: 1.8, rain: 1.5, summon: 1.3 }, rest: [1, 2], tempo: 1.08, speed: 1.15, hurts: 1.05, heat: 1.5, stun: { secs: 4.3, rest: 4.5 }, batteries: { most: 3, respawn: 7 } },
+      ],
+      attacks: {
+        drop:  { tell: 1.2, strike: 0.55, recover: 1.3, damage: 20, size: 4, from: [4, 18], locks: 0.6, reach: 14 },
+        beam:  { tell: 1.5, strike: 0.65, recover: 1.1, damage: 16, size: 1.6, from: [6, 40], locks: 0.5, reach: 30 },
+        stomp: { tell: 1.35, strike: 0.16, recover: 1.2, damage: 12, size: 10, from: [0, 9.5] },
+        bite:  { tell: 1.2, strike: 0.42, recover: 1.4, damage: 22, size: 3, from: [5, 22], locks: 0.5, reach: 18, goes: 10 },
+        sweep: { tell: 1.4, strike: 1.5, recover: 1.2, damage: 14, size: 1.6, from: [6, 26], locks: 0.7, reach: 30, turns: 1.9, over: 1.25 }, // turns = how far round it goes, over = how high you must hop
+        rain:  { tell: 1.1, strike: 0.3, recover: 2.4, from: [0, 40] },
+        summon: { tell: 1.2, strike: 0.3, recover: 1.3, from: [5, 40], count: [2, 3] },
+      },
+      hazards: {
+        smoke: { size: 9.5, secs: 7, drain: 1.6, dims: 0.4 }, // it has no smoke, but the fight wants the numbers
+        rain: { count: 13, every: 0.26, tell: 1.15, size: 2.1, around: 5, damage: 12 },
+        faces: { speed: 6.4, damage: 9, secs: 11, burns: 0.45, fears: 13 }, // its loose eyes
+      },
+      speed: 3.2, near: 8, turnSpeed: 1.2, stepSpeed: 5, girth: 3.9, hurtFor: 1.7, downFor: 3.4,
+      stun: { reach: 14, takes: 0.35, secs: 3.4, rest: 5 }, slowTo: 0.55,
+      traps: {
+        acid:    { damage: 1.5, wait: 24, miss: 5, reach: 11, fuse: 0.34, pour: 8, splash: 9 },
+        spirit:  { damage: 1, wait: 18, miss: 5, reach: 11, fuse: 0.34, pour: 6, splash: 9 },
+        shock:   { damage: 1.5, wait: 22, miss: 4, reach: 12, fuse: 0.16 },
+        burner:  { damage: 1, wait: 18, miss: 5, reach: 11.5, fuse: 0.3 },
+        hoses:   { damage: 1, wait: 17, miss: 5, reach: 6.5, fuse: 0.18, trips: 1.8 },
+      },
+      batteries: { onDesk: 3, respawn: 5 }, drain: 1,
+      glow: { full: 1, empty: 0.5, stunned: 0.12 },
+      assist: { pace: 0.8, damage: 0.7, after: 3 },
+      camera: { height: 26, distance: 34, fov: 37, lift: 4.2, look: 0.3, turnSpeed: 1.5, ease: 2.6, loose: 0.03 },
+    },
   },
+  // The notebook on the lab bench, whose drawing comes alive. near = how close you must be, fps = drawings per second (low = shaky pen), pace = how fast the whole scene goes, through = how much light comes through the torn paper, clear = in the low shot, things further away than this are not drawn
+  notebook: { on: true, near: 2.3, fps: 12, pace: 1, through: 0.16, clear: 17 },
   // Music made in code. levels = how loud, unease and danger = where they start and where they are full
   music: {
     levels: { base: 0.45, unease: 0.85, danger: 0.7, hatchling: 0.8, chase: 0.7, burning: 0.75, home: 0.75, drone: 0.5, hum: 0.05, room: 0.16 },
@@ -314,10 +389,16 @@ export const config = {
       keys:    { photo: "plastic", size: 2.6, bump: 0.1, rough: 0.5, tone: 0.3, wear: 0.5, wearColor: "#fff2d8", dust: 0.2, prints: 0.9, scratches: 0.15 },
       glass:   { photo: "ceramic", size: 9, bump: 0, rough: 0.1, tone: 0, dust: 0.3, prints: 1, scratches: 0.3 },
       metal:   { photo: "metal", size: 3.2, bump: 0.14, rough: 0.7, tone: 0.5, wear: 0.4, wearColor: "#ffffff", dust: 0.25, prints: 0.6, scratches: 0.5 },
+      brass:   { photo: "ceramic", size: 2.2, bump: 0.12, rough: 1, tone: 1, wear: 0.7, wearColor: "#f0cf80", wearMetal: 0.9, dust: 0.35, prints: 0.8, scratches: 0.6 }, // tarnished
       painted: { photo: "plastic", size: 4, bump: 0.12, rough: 0.3, tone: 0.2, wear: 1, wearColor: "#a8a29a", wearMetal: 0.8, dust: 0.4, prints: 0.5, scratches: 0.6 },
       ceramic: { photo: "ceramic", size: 4, bump: 0.02, rough: 0.3, tone: 0.2, wear: 0.15, wearColor: "#fff8ea", dust: 0.15, prints: 0.5, scratches: 0.2 },
       clay:    { photo: "paper", size: 2.4, bump: 1, rough: 0.4, tone: 0.6, wear: 0.3, wearColor: "#e2a184", dust: 0.8 },
       paper:   { photo: "paper", size: 2.6, bump: 0.4, rough: 0.2, tone: 0.3, wear: 0.2, wearColor: "#fff6e0", dust: 0.12 },
+      tin:     { photo: "metal", size: 2.4, bump: 0.12, rough: 0.5, tone: 0.3, dust: 0.25, prints: 0.8, scratches: 0.7, worn: { rust: 0.28, hands: 0.6, pits: 0.3 } }, // a paint can
+      skin:    { photo: "ceramic", size: 2, bump: 0.12, rough: 0.35, tone: 0.2, dust: 0.25, prints: 0.4, scratches: 0.2 }, // paint that dried
+      lampcoat: { photo: "plastic", size: 3, bump: 0.12, rough: 0.4, tone: 0.25, dust: 0.3, prints: 0.9, scratches: 0.5, blotchColor: "#2c1308", worn: { chip: 0.035, rust: 0.4, hands: 0.75 } }, // enamel, mostly still there
+      strap:   { photo: "leather", size: 1.6, bump: 0.7, rough: 0.4, tone: 0.5, wear: 0.3, wearColor: "#a5744a", dust: 0.2, worn: { size: 4, hands: 0.5 } },
+      carton:  { photo: "card", size: 5, bump: 0.35, rough: 0.3, tone: 0.3, wear: 0.15, wearColor: "#e8cfa0", dust: 0.2 }, // the shipping box: most of it is painted
       card:    { photo: "card", size: 4, bump: 0.7, rough: 0.3, tone: 0.6, wear: 0.4, wearColor: "#e8cfa0", dust: 0.3 },
       cloth:   { photo: "fabric", size: 2.2, bump: 1.1, rough: 0.3, tone: 0.8, wear: 0.9, wearColor: "#e9d9bd", dust: 0.7 },
       rubber:  { photo: "rubber", size: 2.4, bump: 0.6, rough: 0.4, tone: 0.5, wear: 0.3, wearColor: "#6a6468", dust: 0.7, prints: 0.2 },
@@ -326,7 +407,27 @@ export const config = {
       leaf:    { photo: "leather", size: 1.2, bump: 0.6, rough: 0.5, tone: 0.8, dust: 0.5, soft: "#6a8a20" },
       crumb:   { photo: "leather", size: 0.5, bump: 1, rough: 0.3, tone: 0.8 },
       cookie:  { photo: "leather", size: 1.5, bump: 1.6, rough: 0.3, tone: 1, wear: 0.7, wearColor: "#e8c48a", soft: "#3a1c06" },
+      // The garage: oil, rust and paint that has come off
+      // worn: chip = how much paint is gone, under + primer = what shows then, rust = how much, hands = grease and fading, pits, size = units one map covers
+      oiled:   { photo: "ground", size: 2.6, bump: 0.35, rough: 0.7, tone: 0.5, wear: 0.5, wearColor: "#e2e0d8", wearMetal: 0.95, dust: 0.12, prints: 0.8, scratches: 0.7, blotchColor: "#2a1207", worn: { rust: 0.13, hands: 0.6, pits: 0.5 } }, // ground steel
+      chrome:  { photo: "ceramic", size: 3, bump: 0.03, rough: 0.5, tone: 0.2, wear: 0.3, wearColor: "#ffffff", wearMetal: 0.95, dust: 0.1, prints: 0.9, scratches: 0.6, blotchColor: "#2a1207", worn: { size: 3.4, rust: 0.05, hands: 0.3, pits: 0.9 } },
+      satin:   { photo: "cast", size: 2, bump: 0.3, rough: 0.6, tone: 0.35, wear: 0.9, wearColor: "#f2f1ec", wearMetal: 0.95, dust: 0.1, prints: 0.6, scratches: 0.5, blotchColor: "#2a1207", worn: { size: 3.4, rust: 0.07, hands: 0.4, pits: 0.5 } }, // the pebbly chrome of a wrench
+      forged:  { photo: "cast", size: 2.2, bump: 0.45, rough: 0.7, tone: 0.5, wear: 0.9, wearColor: "#b9b8b2", wearMetal: 0.95, dust: 0.15, prints: 0.6, scratches: 0.5, blotchColor: "#241006", worn: { size: 4, rust: 0.15, hands: 0.5, pits: 0.7 } },
+      rusted:  { photo: "cast", size: 2.4, bump: 0.8, rough: 0.9, tone: 0.7, wear: 0.4, wearColor: "#8f8577", wearMetal: 0.8, dust: 0.2, prints: 0.2, scratches: 0.4, blotchColor: "#32160a", worn: { size: 4, rust: 0.8, hands: 0.5, pits: 1 } },
+      toolpaint: { photo: "plastic", size: 3, bump: 0.2, rough: 0.4, tone: 0.3, wear: 0, dust: 0.25, prints: 0.8, scratches: 0.7, blotchColor: "#2c1308", worn: { chip: 0.1, rust: 0.45, hands: 0.6 } }, // sheet steel
+      castpaint: { photo: "cast", size: 3, bump: 0.42, rough: 0.4, tone: 0.3, wear: 0, dust: 0.25, prints: 0.7, scratches: 0.4, blotchColor: "#2c1308", worn: { chip: 0.13, rust: 0.4, hands: 0.6, under: "#565856" } }, // thick paint over cast iron
+      casing:  { photo: "cast", size: 1.1, bump: 0.2, rough: 0.45, tone: 0.2, wear: 0.3, wearColor: "#8f897c", dust: 0.3, prints: 0.9, scratches: 0.35, worn: { size: 6, hands: 0.75, pits: 0.35 } }, // moulded plastic
+      dipped:  { photo: "ceramic", size: 1.6, bump: 0.05, rough: 0.5, tone: 0.3, wear: 0.15, wearColor: "#8d7f78", dust: 0.15, prints: 0.8, scratches: 0.4, worn: { size: 3, hands: 0.7, pits: 0.6 } }, // the soft skin on pliers
+      resinRed:    { photo: "ceramic", size: 2, bump: 0.04, rough: 0.4, tone: 0.2, dust: 0.1, prints: 0.9, scratches: 0.5, soft: "#a01408", worn: { size: 4, hands: 0.4, pits: 0.4 } }, // see-through screwdriver handles
+      resinYellow: { photo: "ceramic", size: 2, bump: 0.04, rough: 0.4, tone: 0.2, dust: 0.1, prints: 0.9, scratches: 0.5, soft: "#b06a08", worn: { size: 4, hands: 0.4, pits: 0.4 } },
+      resinBlue:   { photo: "ceramic", size: 2, bump: 0.04, rough: 0.4, tone: 0.2, dust: 0.1, prints: 0.9, scratches: 0.5, soft: "#0c3a80", worn: { size: 4, hands: 0.4, pits: 0.4 } },
+      pressed: { photo: "paper", size: 2.2, bump: 0.7, rough: 0.35, tone: 0.5, dust: 0.1, prints: 0.4, worn: { size: 13, hands: 0.55 } }, // hardboard, the wall
+      grip:    { photo: "rubber", size: 1.5, bump: 1, rough: 0.5, tone: 0.6, wear: 0.7, wearColor: "#6d6a66", dust: 0.45, prints: 0.6, worn: { size: 3.4, hands: 0.7, pits: 0.4 } },
+      timber:  { photo: "card", size: 3.4, bump: 0.2, rough: 0.35, tone: 0.3, wear: 0.5, wearColor: "#cfae7c", dust: 0.3, prints: 0.3, scratches: 0.3, worn: { size: 7, hands: 0.6, pits: 0.4 } },
+      rag:     { photo: "fabric", size: 1.3, bump: 1.5, rough: 0.3, tone: 0.9, wear: 0.3, wearColor: "#cbb99a", dust: 0.1, worn: { size: 5, hands: 0.8 } },
       // Monsters
+      castiron: { photo: "plastic", size: 2.6, bump: 0.4, rough: 0.5, tone: 0.5, wear: 0.9, wearColor: "#6e5a4a", wearMetal: 0.5, dust: 0.25, scratches: 0.7, blotchColor: "#5a2c14", blotch: 0.8 }, // The Examiner: black paint, with rust coming through
+      oldbrass: { photo: "ceramic", size: 2, bump: 0.16, rough: 1, tone: 1, wear: 0.9, wearColor: "#e8c67c", wearMetal: 0.95, dust: 0.2, prints: 0.6, scratches: 0.9, blotchColor: "#33220f", blotch: 0.75 },
       cord:    { photo: "rubber", size: 1.4, bump: 0.9, rough: 0.5, tone: 0.8, dust: 0.9, prints: 0.3, rim: "#7f98a8", rimPower: 0.05 },
       pins:    { photo: "metal", size: 1.2, bump: 0.4, rough: 0.8, tone: 0.7, scratches: 0.8, rim: "#9fb4c0", rimPower: 0.05 },
       flesh:   { photo: "leather", size: 0.8, bump: 1.1, rough: 0.5, tone: 1, soft: "#c01808", rim: "#ff8a70", rimPower: 0.07 },
@@ -337,15 +438,33 @@ export const config = {
     },
     duck: { bump: 0.35, mottle: 0.18, wax: 0.32, thin: 0.35, rim: 0.3 }, // skin relief, uneven glow, waxy shine, brighter thin parts, soft edge
   },
+  // The lab bench of level 2: dark marble
+  bench: {
+    reflect: 8,        // how strongly the marble mirrors things. 0 = not at all. Only High and Ultra, see gloss below
+    tile: 22, bump: 0.3, // units one picture of marble covers, how deep veins and pits are
+    rough: [0.12, 0.5],  // polished, worn
+    dirt: 0.55,          // grime and dust that break up the mirror
+    chips: 1,            // how damaged the edges are. 0 = like new
+    // What got out of the petri dish
+    growth: {
+      breathe: 0.55, creep: 0.6, glow: 0.05, // how much it swells, how far its edges crawl, how bright it is in the dark
+      strands: 13, swimmers: 34, bubbles: 60, // how many of each
+      spit: 0.3, every: [5, 11],             // share of bubbles that spit, seconds between the big jets
+      eyes: [[-1.5, 0.9, 0.5], [1.4, -1.3, 0.36], [5.6, 1.6, 0.55], [-3.4, 4.6, 0.42], [4.4, 4.7, 0.36]], wake: 9, // x, z from the middle of the dish, size. wake = how close you are when they open
+    },
+    scale: { duck: 86.4, settle: 1.5, unit: "g", pan: [5.4, 1.2, 5.6] }, // what the duck weighs, and how many seconds the digits need to calm down
+    drip: { grow: [2.2, 4.6], wait: [0.4, 1.8] },  // the blood under the microscope: seconds a drop takes to swell, and seconds of nothing in between
+    flame: { on: true, color: "#6f9dff", power: 26, reach: 13, flicker: 0.35 }, // the weak gas flame. on: false = unlit
+  },
   // Picture quality. Picked by itself for each computer, or by the player in Settings.
   // pixels = sharpness limit, shadow = shadow picture size, blockers + taps = shadow smoothness (blockers 0 = simple soft shadows), smooth = edge smoothing, bake = moonlight picture size
-  // wood = desk photo size, sides = how carefully photos wrap around shapes (1 or 2), deep = steps for real depth in the desk (0 = off), coat = wet and glazed shine, clutter = share of the small mess, mirror = real reflections in the spilled water
+  // wood = desk photo size, sides = how carefully photos wrap around shapes (1 or 2), deep = steps for real depth in the desk (0 = off), coat = wet and glazed shine, clutter = share of the small mess, mirror = real reflections in the spilled water, gloss = size of the reflection picture in the marble (0.5 = half, 0 = off)
   // lens = blur samples (0 = no lens blur and no motion blur), fog = steps through the fog, dust = share of the floating dust, hatch = Hatchling picture size, smoke = puffs around it
   quality: {
-    low:    { stains: 2048, pixels: 1,    shadow: 512,  blockers: 0,  taps: 5,  smooth: 2, bake: 1024, wood: 1024, sides: 1, deep: 0, coat: 0, clutter: 0.45, mirror: 0, lens: 0, fog: 2, dust: 0.25, hatch: 1024, smoke: 20 },
-    medium: { stains: 2048, pixels: 1,    shadow: 1024, blockers: 0,  taps: 9,  smooth: 4, bake: 1024, wood: 1024, sides: 1, deep: 0, coat: 1, clutter: 0.75, mirror: 0, lens: 10, fog: 3, dust: 0.45, hatch: 2048, smoke: 34 },
-    high:   { stains: 3072, pixels: 1.25, shadow: 1024, blockers: 7,  taps: 11, smooth: 4, bake: 2048, wood: 2048, sides: 2, deep: 8, coat: 1, clutter: 1, mirror: 1, lens: 18, fog: 4, dust: 0.75, hatch: 2048, smoke: 52 },
-    ultra:  { stains: 4096, pixels: 2,    shadow: 2048, blockers: 12, taps: 28, smooth: 4, bake: 2048, wood: 2048, sides: 2, deep: 18, coat: 1, clutter: 1, mirror: 1, lens: 22, fog: 5, dust: 1, hatch: 3520, smoke: 72 },
+    low:    { stains: 2048, pixels: 1,    shadow: 512,  blockers: 0,  taps: 5,  smooth: 2, bake: 1024, wood: 1024, sides: 1, deep: 0, coat: 0, clutter: 0.45, mirror: 0, lens: 0, fog: 2, dust: 0.25, hatch: 1024, smoke: 20, gloss: 0 },
+    medium: { stains: 2048, pixels: 1,    shadow: 1024, blockers: 0,  taps: 9,  smooth: 4, bake: 1024, wood: 1024, sides: 1, deep: 0, coat: 1, clutter: 0.75, mirror: 0, lens: 10, fog: 3, dust: 0.45, hatch: 2048, smoke: 34, gloss: 0 },
+    high:   { stains: 3072, pixels: 1.25, shadow: 1024, blockers: 7,  taps: 11, smooth: 4, bake: 2048, wood: 2048, sides: 2, deep: 8, coat: 1, clutter: 1, mirror: 1, lens: 18, fog: 4, dust: 0.75, hatch: 2048, smoke: 52, gloss: 0.4 },
+    ultra:  { stains: 4096, pixels: 2,    shadow: 2048, blockers: 12, taps: 28, smooth: 4, bake: 2048, wood: 2048, sides: 2, deep: 18, coat: 1, clutter: 1, mirror: 1, lens: 22, fog: 5, dust: 1, hatch: 3520, smoke: 72, gloss: 0.5 },
     ultraFrom: 400,   // benchmark score a graphics chip needs for Ultra
   },
 };

@@ -79,18 +79,14 @@ body:not([data-phase="play"]) .hud { opacity: 0; }
 
 .sign { --eye: #52ff80; position: fixed; left: 0; top: 0; width: 0; height: 0; display: grid; justify-items: center; align-content: end; justify-content: center; pointer-events: none; color: var(--eye); }
 .sign > * { white-space: nowrap; text-shadow: 0 0 5px #000, 0 0 10px #000; }
-.sign .ring { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: rgba(0, 0, 0, .62); }
-.sign .ring::before { content: ""; grid-area: 1 / 1; width: 54px; height: 54px; border-radius: 50%; background: conic-gradient(var(--eye) calc(var(--k, 0) * 360deg), rgba(255, 255, 255, .16) 0); mask: radial-gradient(circle, transparent 23px, #000 23.5px); }
-.sign .icon { grid-area: 1 / 1; width: 32px; height: 32px; }
+.sign .ring canvas { position: static; display: block; width: 60px; height: 60px; image-rendering: pixelated; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--eye) 55%, transparent)); }
+@media (max-resolution: 1.4dppx) { .sign .ring canvas { width: 40px; height: 40px; } }
 .sign p { margin: 6px 0 0; font-size: 15px; font-weight: 600; }
 .sign i { display: none; width: 190px; height: 10px; margin-top: 7px; border-radius: 5px; border: 1px solid rgba(0, 0, 0, .7); background: linear-gradient(var(--eye), var(--eye)) 0 0 / calc(var(--k, 0) * 100%) 100% no-repeat rgba(0, 0, 0, .7); }
 .sign em { display: none; margin-top: 3px; font-size: 20px; font-weight: 600; font-style: normal; font-variant-numeric: tabular-nums; }
 .sign small { margin-top: 6px; padding: 3px 10px; border-radius: 6px; background: #c4200c; color: #fff; font-size: 14px; font-weight: 600; text-shadow: none; } .sign small:empty { display: none; }
 .sign[data-eye=blind] :is(i, em) { display: block; }
-.sign[data-eye=open] .ring { animation: beckon .7s infinite alternate ease-in-out; }
-.sign:is([data-eye=shut], [data-eye=waste], [data-eye=far]) .ring { scale: .8; }
 .sign[data-eye=shut] p { font-weight: 400; }
-@keyframes beckon { to { scale: 1.16; box-shadow: 0 0 26px rgba(82, 255, 128, .55); } }
 
 .traps { position: fixed; left: 50%; bottom: 16px; translate: -50% 0; margin: 0; padding: 0; list-style: none; display: flex; gap: 8px; pointer-events: none; }
 .traps li { position: relative; overflow: hidden; width: 74px; padding: 9px 4px 7px; display: grid; justify-items: center; gap: 4px; border-radius: 8px; background: rgba(10, 9, 8, .74); color: #ffcf9a; font-size: 12px; }
@@ -114,7 +110,7 @@ body[data-boss] .captions { left: 24px; bottom: 24px; translate: none; justify-i
 .toast { position: fixed; left: 50%; top: 22vh; translate: -50% 0; font: 40px/1.1 "Reenie Beanie", cursive; color: #ffe3a6; opacity: 0; transition: opacity .6s; pointer-events: none; text-align: center; }
 body[data-boss] .toast { text-shadow: 0 0 6px #000, 0 0 14px #000, 0 2px 3px #000; }
 .toast.show { opacity: 1; transition-duration: .15s; }
-body:has(.card:not([hidden]), .end.won:not([hidden])) .captions { visibility: hidden; }
+body:has(.card:not([hidden]), .end.won:not([hidden]), .prize:not([hidden])) .captions { visibility: hidden; }
 .card { white-space: nowrap; position: fixed; left: 0; right: 0; top: 64vh; margin: 0; padding: 0 20px; text-align: center; font: 400 clamp(20px, 4vw, 78px)/1.05 "Audio Junglism", monospace; color: #ffdcae; text-shadow: 0 0 34px rgba(255, 90, 15, .75); pointer-events: none; }
 .card.in { animation: card 3.4s both; }
 @keyframes card { 0% { opacity: 0; letter-spacing: .06em; filter: blur(9px); } 14% { opacity: 1; filter: none; } 78% { opacity: 1; } 100% { opacity: 0; letter-spacing: .02em; } }
@@ -146,6 +142,32 @@ button kbd { margin-left: 6px; color: #737373; }
 .card small { display: block; margin-top: .25em; font: .62em/1.1 "Reenie Beanie", cursive; color: #ffb070; } .card small:empty { display: none; }
 .perks { grid-column: 1 / -1; display: grid; gap: 6px; font-size: 14px; color: #a3a3a3; } .perks[hidden] { display: none; }
 .who .perks label { display: flex; align-items: center; gap: 10px; font: inherit; color: inherit; cursor: pointer; } .who .perks label[hidden] { display: none; } .who .perks label:has(:checked) { color: #ffc56b; }
+.won-list { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; } .won-list li { display: flex; align-items: center; gap: 8px; } .won-list .icon { width: 22px; height: 22px; color: var(--tint); }
+.owned { grid-column: 1 / -1; display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.owned li { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: rgba(10, 9, 8, .74); color: var(--tint); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 45%, transparent); } .owned .icon { width: 24px; height: 24px; }
+.owned .rests { opacity: .45; } .owned .used { color: #6a645c; box-shadow: inset 0 0 0 1px #3a3632; } .owned .used .icon { opacity: .7; }
+.owned .now { animation: spent 1.4s; } @keyframes spent { 0% { scale: 2.1; color: #fff; background: var(--tint); } 30% { scale: 1; color: var(--tint); } }
+
+/* The reward screen */
+.prize { position: fixed; inset: 0; display: grid; justify-items: center; align-content: end; padding: 5vh 24px 6vh; text-align: center; background: linear-gradient(transparent 52%, rgba(0, 0, 0, .8) 84%); }
+.prize .lead { margin: 0; font: 34px/1.1 "Reenie Beanie", cursive; color: #ffe3a6; }
+.prize .told { align-self: end; display: grid; justify-items: center; gap: 12px; }
+.prize h2 { margin: 0; font: 400 clamp(28px, 4.4vw, 60px)/1 "Audio Junglism", monospace; color: var(--tint); }
+.prize .what { margin: 0; font-size: 16px; color: #f0e9da; } .prize .note-line { margin: 0; font-size: 14px; color: #a39b8e; } .prize .note-line:empty { display: none; }
+.prize nav { display: flex; gap: 10px; margin-top: 8px; } .prize :is(.take, .onward), .claim { background: #ffe3a6; border-color: #ffe3a6; color: #000; padding-inline: 24px; } .prize :is(.take, .onward):hover, .claim:hover { background: #fff; border-color: #fff; }
+.prize .name { display: flex; align-items: center; justify-content: center; gap: 16px; } .prize .badge-icon { flex: none; color: var(--tint); } .prize .badge-icon .icon { width: clamp(32px, 4.4vw, 60px); height: clamp(32px, 4.4vw, 60px); display: block; }
+.prize.took .lead { display: none; } .prize.took .badge-icon { animation: stamp .55s cubic-bezier(.2, 1.7, .4, 1); } @keyframes stamp { 0% { scale: 3; opacity: 0; } }
+.prize .told > *, .prize .lead { animation: rise .6s backwards .5s; } .prize .after { animation: rise .5s backwards .35s; }
+
+/* Your heart, across the whole screen */
+.pulse { --k: 1; position: fixed; inset: 0; pointer-events: none; overflow: hidden; } .pulse::before { content: ""; position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse, transparent 42%, rgba(190, 8, 30, .55) 82%, rgba(120, 0, 16, .85)); }
+.pulse svg { position: absolute; left: 0; top: 60vh; width: 100%; height: 15vh; fill: none; stroke: #ff4a68; stroke-width: 2.5; overflow: visible; filter: drop-shadow(0 0 7px #ff1c44); } .pulse path { vector-effect: non-scaling-stroke; opacity: 0; }
+.pulse .blip { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.pulse.flat .flatline { opacity: .5; }
+.pulse.beat::before { animation: lub .6s ease-out; } .pulse.beat .blip { animation: blip .6s ease-out; }
+@keyframes lub { 0% { opacity: 0; } 12% { opacity: var(--k); } 26% { opacity: calc(var(--k) * .35); } 38% { opacity: calc(var(--k) * .8); } 100% { opacity: 0; } }
+@keyframes blip { 0% { stroke-dashoffset: 1; opacity: var(--k); } 45% { stroke-dashoffset: 0; opacity: var(--k); } 100% { stroke-dashoffset: 0; opacity: 0; } }
+body[data-calm] .pulse.beat::before { animation: soft .6s ease-in-out; } @keyframes soft { 50% { opacity: calc(var(--k) * .3); } }
 .perks p { margin: 0; }
 .badge { padding: 1px 6px; border: 1px solid #3d3d3d; border-radius: 99px; font-size: 11px; color: #8a8a8a; }
 .end > * { animation: rise .6s backwards; }
@@ -189,7 +211,7 @@ button:disabled { opacity: .5; cursor: default; }
 .pause nav { flex-direction: column; width: 240px; }
 .pause nav > * { text-align: center; }
 .panel { justify-items: center; background: rgba(0, 0, 0, .92); }
-body[data-panel] :is(.title, .pause, .end, .note) { visibility: hidden; }
+body[data-panel] :is(.title, .pause, .end, .note, .prize) { visibility: hidden; }
 .rows { width: min(420px, 90vw); }
 .rows label { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 0; border-bottom: 1px solid #1c1c1c; font-size: 14px; cursor: pointer; }
 select { appearance: none; min-width: 120px; padding: 8px 12px; border: 1px solid #4a4a4a; border-radius: 0; background: #0a0a0a; color: inherit; font: inherit; cursor: pointer; }
@@ -212,6 +234,30 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bord
 .board :is(th, td):first-child { width: 44px; color: #737373; }
 .board :is(th, td):nth-child(2) { text-align: left; width: 50%; overflow-wrap: anywhere; }
 .board .mine td { color: #52ff80; }
+/* The best three. Everyone else stays plain */
+.board [data-top] { --glow: 255, 178, 60; --ink: #ffd27a; background: linear-gradient(100deg, transparent 42%, rgba(var(--glow), .3) 50%, transparent 58%) 160% 0 / 260% 100% no-repeat, linear-gradient(90deg, rgba(var(--glow), .2), rgba(var(--glow), .05)); animation: shimmer 6s infinite linear; }
+.board [data-top="2"] { --glow: 205, 220, 240; --ink: #e3ebf7; animation-delay: -2s; } .board [data-top="3"] { --glow: 214, 124, 62; --ink: #eda573; animation-delay: -4s; }
+.board [data-top] td, .board .mine[data-top] td { color: var(--ink); text-shadow: 0 0 12px rgba(var(--glow), .55); }
+.board [data-top="1"] td { padding-block: 13px; border-bottom-color: rgba(var(--glow), .5); animation: ember 3.6s infinite alternate ease-in-out; } .board [data-top="1"] td:nth-child(2) { font-size: 17px; font-weight: 600; }
+.board .mine td:nth-child(2)::after { content: "you"; margin-left: 10px; padding: 1px 7px; border: 1px solid currentColor; border-radius: 99px; font-size: 11px; font-weight: 400; }
+@keyframes shimmer { 0%, 55% { background-position: 160% 0, 0 0; } 100% { background-position: -60% 0, 0 0; } }
+@keyframes ember { from { text-shadow: 0 0 5px rgba(var(--glow), .35); box-shadow: inset 0 0 0 rgba(var(--glow), 0); } to { text-shadow: 0 0 18px rgba(var(--glow), .95); box-shadow: inset 0 -14px 20px -12px rgba(var(--glow), .45); } }
+.crowned { display: inline-block; width: 32px; height: 36px; margin: -8px 12px -8px 0; vertical-align: middle; filter: drop-shadow(0 0 7px rgba(255, 170, 60, .8)); } .crowned svg { display: block; overflow: visible; }
+.crowned .body { fill: #ffe3a6; } .crowned .wing { fill: #f2bf6b; } .crowned .bill { fill: #ff8a2a; } .crowned .eye { fill: #140a04; transform-origin: 20.8px 14.4px; animation: wink 4.2s infinite; } .crowned .crown { fill: #ffc02e; stroke: #8a4a08; stroke-width: .8; stroke-linejoin: round; transform-origin: 18px 9px; animation: tip 1.8s infinite alternate ease-in-out; }
+.crowned .duck { transform-origin: 16px 33px; animation: waddle .9s infinite alternate ease-in-out; }
+@keyframes waddle { from { transform: rotate(-5deg); } 50% { transform: translateY(-1.5px); } to { transform: rotate(5deg); } } @keyframes tip { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } } @keyframes wink { 0%, 93%, 100% { transform: none; } 96% { transform: scaleY(.1); } }
+.board .lands { animation: lands 1.1s .35s backwards cubic-bezier(.2, 1.25, .4, 1), settle 1.8s 1.2s; } .board .moves { animation: moves .7s .35s backwards cubic-bezier(.3, 1, .4, 1); }
+@keyframes lands { 0% { opacity: 0; transform: translateX(110%); } } @keyframes moves { 0% { transform: translateY(-100%); } } @keyframes settle { 0% { filter: brightness(2.6) drop-shadow(0 0 22px rgb(var(--glow))); } }
+.board:has(.lands) .scroll { overflow: hidden auto; }
+body[data-calm] .board :is([data-top], [data-top] td, .lands, .moves, .crowned *) { animation: none; } body[data-calm] .board .lands { animation: soft-in .8s backwards; } @keyframes soft-in { 0% { opacity: 0; } }
+
+/* A new top 3 time (game/triumph.js) */
+.rank { --c: 255, 178, 60; --ink: #ffd888; position: fixed; inset: 7vh 0 auto; display: grid; justify-items: center; gap: 10px; text-align: center; pointer-events: none; } .rank[data-rank="2"] { --c: 190, 212, 245; --ink: #eef4ff; } .rank[data-rank="3"] { --c: 224, 122, 54; --ink: #f7b487; }
+.rank b { font: 400 clamp(110px, 25vh, 300px)/.95 "Audio Junglism", monospace; color: var(--ink); text-shadow: 0 0 26px rgba(var(--c), .9), 0 0 90px rgba(var(--c), .6); } .rank p { margin: 0; font: clamp(30px, 5vh, 50px)/1 "Reenie Beanie", cursive; color: var(--ink); text-shadow: 0 0 8px #000; } .rank small { font-size: 16px; color: #e8dfcd; text-shadow: 0 0 6px #000, 0 0 10px #000; }
+.rank > * { opacity: 0; } .rank.in > * { opacity: 1; } .rank.in b { animation: slam .55s cubic-bezier(.2, 1.5, .4, 1); } .rank.in p { animation: rise .5s .45s backwards; } .rank.in small { animation: rise .5s .7s backwards; }
+@keyframes slam { 0% { opacity: 0; transform: scale(3.2); filter: blur(10px); } 45% { opacity: 1; filter: none; } } body[data-calm] .rank.in b { animation: soft-in 1s; }
+body[data-phase="cheer"] :is(.title, .end, .pause, .captions) { visibility: hidden; }
+body[data-no-eye] .sign .ring { display: none; } /* Settings: pixel eye over bosses */
 .state { margin: 60px 0; text-align: center; font: 30px/1 "Reenie Beanie", cursive; color: #ffe3a6; }
 .save { display: flex; gap: 10px; }
 .save input { width: 220px; }
@@ -227,6 +273,9 @@ canvas { touch-action: none; }
 @media (prefers-reduced-motion: reduce) {
   .flash.zap, .bite.now { animation: none; }
   .card.in { animation: none; }
-  .sign[data-eye=open] .ring, .traps [data-is=now] { animation: none; }
+  .traps [data-is=now] { animation: none; }
   .boss.hit, .meter.zap .shell, .goal, .paper canvas, .end > *, .title > * { animation: none; }
 }
+
+.levels label { padding: 10px 14px; }
+[data-level]:not([data-level="1"]) :is(.save, .said) { display: none; } /* the leaderboard is for level 1 */

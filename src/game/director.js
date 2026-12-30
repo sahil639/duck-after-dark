@@ -2,9 +2,9 @@ const between = ([a, b]) => a + Math.random() * (b - a);
 
 // Decides when the monsters come and when they leave you alone. quiet, then tension, then peak, then quiet again.
 // The jumpy moments in between are in scares.js.
-export function createDirector(c, { postits }) {
+export function createDirector(c, { pack }) {
   let stage = "quiet", left = 0, called = false, age = 0;
-  const enter = (s) => { stage = s; left = between(c[s]); called = false; if (s === "quiet") postits.dismiss(); };
+  const enter = (s) => { stage = s; left = between(c[s]); called = false; if (s === "quiet") pack.dismiss(); };
   return {
     get stage() { return stage; },
     get awake() { return age > c.grace; },
@@ -24,9 +24,9 @@ export function createDirector(c, { postits }) {
       if (stage !== "quiet" && !called) {
         called = true;
         const n = stage === "tension" ? 2 + Math.floor(run.found.size / 2) : 4 + run.found.size;
-        postits.call(run.finale ? 8 : n - postits.out, x.duck.pos);
+        pack.call(run.finale ? 8 : n - pack.out, x.duck.pos);
       }
-      if (stage === "peak" && !run.finale && left % 5 < dt) x.noises.push({ x: x.duck.pos.x + (Math.random() - 0.5) * 9, z: x.duck.pos.z + (Math.random() - 0.5) * 9, loud: 40 }); // a hint for the crawler
+      if (stage === "peak" && !run.finale && left % 5 < dt) x.noises.push({ x: x.duck.pos.x + (Math.random() - 0.5) * 9, z: x.duck.pos.z + (Math.random() - 0.5) * 9, loud: 40 }); // a hint for the one that hunts by sound
     },
   };
 }

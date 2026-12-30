@@ -12,6 +12,8 @@ const flat = (r, g, b, a) => {
 const slot = (...c) => ({ value: flat(...c) }), MID = [128, 128, 128, 128];
 export const maps = { grime: slot(128, 0, 0, 0), deskColor: slot(107, 61, 36, 255), deskDepth: slot(128, 128, 255, 128) };
 for (const k of new Set(Object.values(config.materials.kinds).map((m) => m.photo))) maps[k] ??= slot(...MID);
+maps.wear = slot(0, 0, 160, 0); // chips, rust, hands, pits: art/textures/garage.py
+const GARAGE = ["cast", "ground", "wear"]; // only fetched for the workbench
 
 let loader, deskSize = 0;
 const get = async (name, colour) => {
@@ -25,9 +27,9 @@ export const photo = (name, colour) => get(name, colour);
 const fill = (key, t) => { maps[key].value.dispose(); maps[key].value = t; };
 
 // Everything small, once.
-export function loadSkins(renderer) {
+export function loadSkins(renderer, garage) {
   loader = new KTX2Loader().setTranscoderPath("/basis/").detectSupport(renderer);
-  return Promise.all(Object.keys(maps).filter((k) => !k.startsWith("desk")).map(async (k) => fill(k, await get(k))));
+  return Promise.all(Object.keys(maps).filter((k) => !k.startsWith("desk") && (garage || !GARAGE.includes(k))).map(async (k) => fill(k, await get(k))));
 }
 // The desk itself. The sharp version is only fetched for High and Ultra.
 export async function loadDesk(size) {
@@ -47,5 +49,7 @@ export function uniformsFor(name) {
     skinA: v(1 / k.size, k.bump, k.rough, k.tone), skinB: v(k.wear ?? 0, k.dust ?? 0, k.prints ?? 0, k.scratches ?? 0),
     wearColor: c(k.wearColor ?? "#ffffff"), wearMetal: { value: k.wearMetal ?? 0 }, dustColor: c(config.materials.dustColor),
     softColor: c(k.soft ?? "#000000"), rimColor: c(k.rim ?? "#000000"), rimPower: { value: k.rimPower ?? 0 },
+    ...(k.worn ? { wearMap: maps.wear, skinC: v(1 / (k.worn.size ?? 5), k.worn.chip ?? 0, k.worn.rust ?? 0, k.worn.hands ?? 0), underColor: c(k.worn.under ?? "#6d6f6e"), primerColor: c(k.worn.primer ?? "#4a4640"), pitted: { value: k.worn.pits ?? 0 } } : {}),
+    blotchColor: c(k.blotchColor ?? "#000000"), blotch: { value: k.blotch ?? 0 },
   };
 }

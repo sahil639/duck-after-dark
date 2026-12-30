@@ -1,0 +1,12 @@
+/* The view through The Examiner's own eyepiece */
+.eyepiece { position: fixed; inset: 0; z-index: 4; pointer-events: none; animation: eyepiece-in 0.5s ease-out; }
+.eyepiece[hidden] { display: none; }
+.eyepiece .hole { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 0 32vmin, rgb(20 10 2 / 0.35) 38vmin, rgb(8 4 1 / 0.86) 42.4vmin, #020101 43.4vmin); }
+.eyepiece svg { position: absolute; left: 50%; top: 50%; width: 92vmin; height: 92vmin; transform: translate(-50%, -50%); fill: none; stroke: rgb(12 6 2 / 0.8); stroke-width: 1.6; filter: drop-shadow(0 0 1px rgb(255 214 150 / 0.55)); }
+.eyepiece p { position: absolute; margin: 0; font: 500 clamp(11px, 1.9vmin, 17px) / 1.5 "Courier New", ui-monospace, monospace; letter-spacing: 0.06em; color: #d9b071; text-shadow: 0 0 6px rgb(255 160 60 / 0.4); }
+.eyepiece .tag { left: calc(50% + 34vmin); bottom: 9vmin; }
+.eyepiece .tag b, .eyepiece .tag span { display: block; }
+.eyepiece .zoom { right: calc(50% + 36vmin); top: 9vmin; }
+.eyepiece.eye svg, .eyepiece.eye .tag { opacity: 0; }
+@keyframes eyepiece-in { 0% { opacity: 0; filter: blur(14px); } 100% { opacity: 1; filter: blur(0); } }
+@media (max-aspect-ratio: 5/4) { .eyepiece .tag { left: 8vmin; bottom: 12vmin; } .eyepiece .zoom { right: auto; left: 8vmin; top: 12vmin; } }

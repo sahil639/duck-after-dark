@@ -39,7 +39,8 @@ export function createHazards(c, kit) {
   let left = 0, thick = 0, gone = 0, drops = [], follow = null, rustle = 0;
   const HOT = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 0.36, 0.05) }), rock = new THREE.DodecahedronGeometry(0.5, 0);
   const coals = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(rock, HOT); m.visible = false; root.add(m); return m; });
-  const papers = Array.from({ length: 3 }, (_, i) => { const mesh = noteFace(faces[(i * 3 + 1) % faces.length], i); mesh.visible = false; root.add(mesh); return { mesh, pos: new THREE.Vector3(), out: false, size: 0, burn: 0, age: 0, flap: i * 2, heading: 0 }; });
+  const papers = Array.from({ length: 3 }, (_, i) => { const mesh = kit.seeker?.(i) ?? noteFace(faces[(i * 3 + 1) % faces.length], i); mesh.visible = false; root.add(mesh); return { mesh, pos: new THREE.Vector3(), out: false, size: 0, burn: 0, age: 0, flap: i * 2, heading: 0 }; });
+  const rolls = !!kit.seeker, HIT = rolls ? "wet" : "paper-2", GONE = rolls ? "wet" : "paper-1";
   const whisper = audio.loop("whisper", { echo: 0.8 });
   const h = {
     root,
@@ -65,7 +66,7 @@ export function createHazards(c, kit) {
         p.pos.set(from.x + Math.sin(a) * 6, 0, from.z + Math.cos(a) * 6); p.out = true; p.burn = p.age = 0; p.size = 0.05;
         sparks.burst("ember", { x: p.pos.x, y: 1, z: p.pos.z }, 20, { aim: [0, 6, 0], wide: 4 });
       });
-      audio.play("giggle-1", { at: from, gain: 1.3, rate: 0.6, echo: 1 }); audio.play("paper-1", { at: from, gain: 1.4, rate: 0.8 });
+      audio.play("giggle-1", { at: from, gain: 1.3, rate: 0.6, echo: 1 }); audio.play(GONE, { at: from, gain: 1.4, rate: 0.8 });
     },
     step(dt, mode, hurt) {
       left = Math.max(0, left - dt);
@@ -97,16 +98,16 @@ export function createHazards(c, kit) {
         const F = c.faces, dx = me.pos.x - p.pos.x, dz = me.pos.z - p.pos.z, l = Math.hypot(dx, dz) || 1;
         const bright = mode === "bright" && l < F.fears && !h.covers(p.pos);
         if (bright) p.burn += dt; else p.burn = Math.max(0, p.burn - dt * 0.5);
-        if (p.burn > F.burns || p.age > F.secs) { p.out = false; audio.play("paper-1", { at: p.pos, rate: 1.7, gain: 1 }); sparks.burst("ember", { x: p.pos.x, y: 1, z: p.pos.z }, 26, { aim: [0, 7, 0], wide: 4 }); continue; }
+        if (p.burn > F.burns || p.age > F.secs) { p.out = false; audio.play(GONE, { at: p.pos, rate: 1.7, gain: 1 }); sparks.burst("ember", { x: p.pos.x, y: 1, z: p.pos.z }, 26, { aim: [0, 7, 0], wide: 4 }); continue; }
         let x = dx / l, z = dz / l;
         for (const o of papers) if (o !== p && o.out) { const ox = p.pos.x - o.pos.x, oz = p.pos.z - o.pos.z, d2 = ox * ox + oz * oz; if (d2 < 9 && d2 > 0.01) { x += (ox / d2) * 1.4; z += (oz / d2) * 1.4; } }
-        const v = (bright ? 0 : F.speed) * (0.35 + 0.65 * Math.abs(Math.sin(p.flap)));
+        const v = (bright ? 0 : F.speed) * (rolls ? 0.8 : 0.35 + 0.65 * Math.abs(Math.sin(p.flap))); p.gone = (p.gone ?? 0) + v * dt;
         p.pos.x += x * v * dt; p.pos.z += z * v * dt; p.flap += dt * F.speed * 1.5; p.heading = Math.atan2(dx, dz);
         if (Math.random() < dt * 9) sparks.burst("ember", { x: p.pos.x, y: 1.5, z: p.pos.z }, 1, { aim: [0, 3, 0], wide: 1, size: 0.16 });
         if (l < near) { near = l; loud = p.pos; }
-        if (l < 1.5 && me.pos.y < 1.8 && hurt(F.damage, p.pos)) { p.out = false; audio.play("paper-2", { at: p.pos, gain: 1, rate: 1.3 }); }
+        if (l < 1.5 && me.pos.y < 1.8 && hurt(F.damage, p.pos)) { p.out = false; audio.play(HIT, { at: p.pos, gain: 1, rate: 1.3 }); }
       }
-      if (loud && (rustle -= dt) < 0) { rustle = 0.7; audio.play("paper-2", { at: loud, gain: 0.5, rate: 1.3 }); }
+      if (loud && (rustle -= dt) < 0) { rustle = 0.7; audio.play(rolls ? "clack" : "paper-2", { at: loud, gain: 0.5, rate: rolls ? 0.7 : 1.3 }); }
       whisper.set(loud ? 0.5 : 0, 0.95, loud ?? at);
     },
     draw(dt, t) {
@@ -123,6 +124,7 @@ export function createHazards(c, kit) {
         p.size = damp(p.size, p.out ? 1 : 0, 10, dt);
         p.mesh.visible = p.size > 0.02;
         if (!p.mesh.visible) continue;
+        if (rolls) { const { roll, look, r } = p.mesh.userData; look.emissiveIntensity = 0.1 + p.burn * 5; roll.rotation.x = (p.gone ?? 0) / r; p.mesh.position.set(p.pos.x, 0.02, p.pos.z); p.mesh.rotation.y = p.heading; p.mesh.scale.setScalar(p.size); continue; }
         p.mesh.material.emissiveIntensity = 0.12 + p.burn * 1.2 + 0.05 * Math.sin(t * 17 + p.flap);
         p.mesh.position.set(p.pos.x, 0.02 + Math.abs(Math.sin(p.flap)) * 0.5, p.pos.z);
         p.mesh.rotation.set(-0.3 + Math.sin(p.flap * 2) * 0.14, p.heading, Math.sin(p.flap) * 0.22, "YXZ");

@@ -30,6 +30,9 @@ export function createHud({ onStart, onRetry }) {
       meter.classList.toggle("low", b.low);
       goal.hidden = !(live && run.finale);
     },
+    // Small pictures of what you have won. used = nothing left of it tonight
+    owned(items) { const ul = $(".owned"); ul.hidden = !items.length; ul.replaceChildren(...items.map((r) => { const li = document.createElement("li"); li.dataset.id = r.id; li.title = r.name; li.style.setProperty("--tint", r.color); li.className = r.used ? "used" : r.works ? "" : "rests"; li.append(icon(r.icon)); return li; })); },
+    use(id) { const li = $(`.owned [data-id="${id}"]`); if (li) { li.className = "used"; replay(li, "now"); } },
     seek(angle) { seek.hidden = angle === null; if (angle !== null) seek.firstElementChild.style.transform = `rotate(${angle}rad)`; },
     point(angle) { arrow.style.transform = `rotate(${angle}rad)`; },
     setList(items) {
@@ -72,6 +75,7 @@ export function createHud({ onStart, onRetry }) {
         return d;
       }));
       $(".gifts").replaceChildren(...(other?.gifts ?? []).map((g) => { const li = document.createElement("li"), [name, what] = g.split(": "), b = document.createElement("b"); b.textContent = name; li.append(b, ` ${what}`); return li; }));
+      $(".claim").hidden = !(won && other?.reward);
       $(".save").hidden = $(".said").hidden = !won;
       (won ? $(".save button") : $(".again")).focus({ preventScroll: true });
     },
