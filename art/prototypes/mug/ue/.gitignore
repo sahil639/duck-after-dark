@@ -1,0 +1,5 @@
+*
+!.gitignore
+!MugTest.uproject
+!Config/
+!Config/DefaultEngine.ini

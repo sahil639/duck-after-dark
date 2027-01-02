@@ -287,8 +287,9 @@ def shoot(sc, name, elevation, distance, lens, res):
     bpy.ops.render.render(write_still=True)
 
 
-make_label()
-scene = build()
-shoot(scene, "closeup", 17, 1.75, 70, (2100, 900))
-shoot(scene, "game_view", 43, 2.6, 75, (1600, 900))  # the game looks down at 43 degrees
-print("LOOK TEST DONE")
+if __name__ == "__main__":
+    make_label()
+    scene = build()
+    shoot(scene, "closeup", 17, 1.75, 70, (2100, 900))
+    shoot(scene, "game_view", 43, 2.6, 75, (1600, 900))  # the game looks down at 43 degrees
+    print("LOOK TEST DONE")
